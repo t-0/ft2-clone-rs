@@ -107,8 +107,7 @@ fn decode_cell(p: &mut Note, b: &[u8], mod_format: u8) {
     convert_pattern_effect(p, mod_format);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn loadMOD(f: *mut File, filesize: u32) -> bool {
+pub unsafe fn loadMOD(f: *mut File, filesize: u32) -> bool {
     tmpLinearPeriodsFlag = false; // use Amiga periods
 
     let mut h = [0u8; MOD_HDR_SIZE];

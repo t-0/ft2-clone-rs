@@ -15,8 +15,7 @@ const STM_HDR_SIZE: usize = 48 + 31 * STM_SMP_HDR_SIZE; // stmHdr_t
 
 const stmEfx: [u8; 16] = [0, 0, 11, 0, 10, 2, 1, 3, 4, 7, 0, 5, 6, 0, 0, 0];
 
-#[no_mangle]
-pub unsafe extern "C" fn loadSTM(f: *mut File, filesize: u32) -> bool {
+pub unsafe fn loadSTM(f: *mut File, filesize: u32) -> bool {
     tmpLinearPeriodsFlag = false; // use Amiga periods
 
     if (filesize as usize) < STM_HDR_SIZE {

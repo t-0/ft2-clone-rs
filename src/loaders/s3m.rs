@@ -14,20 +14,16 @@ use crate::ft2_replayer::{
     conv16BitSample, conv8BitSample, setNoEnvelope, setSampleC4Hz, Note, Sample, LOOP_FORWARD, MAX_CHANNELS, MAX_INST,
     MAX_ORDERS, MAX_PATTERNS, NOTE_OFF, SAMPLE_16BIT,
 };
+use crate::ft2_config::configToggleImportWarning;
 
 const S3M_HDR_SIZE: usize = 96; // s3mHdr_t
 const S3M_SMP_HDR_SIZE: usize = 80; // s3mSmpHdr_t
 
-extern "C" {
-    fn configToggleImportWarning();
-}
-
-extern "C" fn toggle_import_warning() {
+fn toggle_import_warning() {
     unsafe { configToggleImportWarning() }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn loadS3M(f: *mut File, filesize: u32) -> bool {
+pub unsafe fn loadS3M(f: *mut File, filesize: u32) -> bool {
     let mut pattern_offsets = [0i32; 256];
     let mut sample_offsets = [0i32; 256];
 

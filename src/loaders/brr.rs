@@ -22,8 +22,7 @@ fn brr_ratio(x: u32) -> u32 {
 static mut s1: i16 = 0;
 static mut s2: i16 = 0;
 
-#[no_mangle]
-pub unsafe extern "C" fn detectBRR(f: *mut File, filenameU: *mut Unichar, filenameLen: u32) -> bool {
+pub unsafe fn detectBRR(f: *mut File, filenameU: *mut Unichar, filenameLen: u32) -> bool {
     if f.is_null() {
         return false;
     }
@@ -126,8 +125,7 @@ unsafe fn decode_sample(nybble: i8, shift: i32, filter: i32) -> i16 {
     (smp << 1) as i16 // multiply by two to get 16-bit scale
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn loadBRR(f: *mut File, filesize: u32) -> bool {
+pub unsafe fn loadBRR(f: *mut File, filesize: u32) -> bool {
     let s = addr_of_mut!(tmpSmp);
 
     let mut blockBytes = filesize;
@@ -187,11 +185,6 @@ pub unsafe extern "C" fn loadBRR(f: *mut File, filesize: u32) -> bool {
     let written = ptr16.offset_from((*s).dataPtr as *mut i16) as u32;
     for k in written..sampleLength {
         ((*s).dataPtr as *mut i16).add(k as usize).write_unaligned(0);
-    }
-    #[cfg(test)]
-    if written < sampleLength {
-        // (the differential tests don't compare the data: the C's is undefined there)
-        super::smp_common::SMP_DATA_UNINIT = true;
     }
 
     (*s).volume = 64;

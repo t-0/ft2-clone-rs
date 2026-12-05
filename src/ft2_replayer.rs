@@ -10,12 +10,9 @@
 //! The C replayer was itself a port of FT2's, keeping its quirks and bugs
 //! (marked "FT2 bug"/"FT2 quirk" below); they're preserved here, along with
 //! the C integer semantics (wrapping u8/u16 arithmetic, signed/unsigned
-//! comparisons), since songs depend on them. A differential test
-//! (`ft2_replayer_ref_tests`) checks this against the original C tick by
-//! tick.
+//! comparisons), since songs depend on them.
 //!
-//! Globals keep their C names/layouts (checked by `ft2_layout`) since much
-//! of the remaining C code uses them. Channels are handled through raw
+//! Channels are handled through raw
 //! pointers: effects like global volume touch every channel while one is
 //! being processed, which `&mut` references wouldn't allow.
 
@@ -30,7 +27,6 @@ use crate::ft2_audio::{
     audio, calcPanningTable, chQueueClearing, chQueuePeek, chQueuePop, chQueueReadSize, chSyncEntry, getChQueueTimestamp,
     getPattQueueTimestamp, lockAudio, lockMixerCallback, pattQueueClearing, pattQueuePeek, pattQueuePop, pattQueueReadSize,
     pattSyncEntry, pauseAudio, resetAudioDither, resumeAudio, setMixerBPM, stopVoice, unlockAudio, unlockMixerCallback,
-    ChSyncData,
 };
 use crate::ft2_hpc::hpcFreq;
 use crate::scopes::ft2_scopes::{lastChInstr, stopAllScopes};
@@ -41,6 +37,13 @@ use crate::mixer::ft2_windowed_sinc::freeWindowedSincTables;
 use crate::ft2_inst_ed::{drawSampleC4Hz, updateNewInstrument, updateNewSample};
 use crate::ft2_sample_ed::{freeSmpData};
 use crate::widgets::sysreqs::showErrorMsg;
+use crate::ft2_config::setConfigAudioRadioButtonStates;
+use crate::scopes::ft2_scopes::handleScopesFromChQueue;
+use crate::widgets::pushbuttons::{hidePushButton, showPushButton};
+use crate::widgets::scrollbars::{
+    hideScrollBar, setScrollBarEnd, setScrollBarPageLength, setScrollBarPos, showScrollBar,
+};
+use crate::widgets::textboxes::updateTextBoxPointers;
 
 pub use crate::ft2_structs::MAX_CHANNELS;
 
@@ -307,21 +310,6 @@ extern "C" {
     fn SDL_GetPerformanceCounter() -> u64;
     fn malloc(size: usize) -> *mut c_void;
     fn free(p: *mut c_void);
-
-    // ft2_replayer_shim.c
-
-
-    // GUI
-    fn setConfigAudioRadioButtonStates();
-    fn setScrollBarEnd(scrollBarID: u16, end: u32);
-    fn setScrollBarPos(scrollBarID: u16, pos: u32, triggerCallBack: bool);
-    fn setScrollBarPageLength(scrollBarID: u16, pageLength: u32);
-    fn showScrollBar(scrollBarID: u16);
-    fn hideScrollBar(scrollBarID: u16);
-    fn showPushButton(pushButtonID: u16);
-    fn hidePushButton(pushButtonID: u16);
-    fn updateTextBoxPointers();
-    fn handleScopesFromChQueue(chSyncData: *mut ChSyncData, scopeUpdateStatus: *mut u8);
 }
 
 const DONT_TRIGGER_CALLBACK: bool = false;
@@ -349,29 +337,18 @@ static mut bxxOverflow: bool = false;
 static nilPatternLine: [Note; MAX_CHANNELS] = [Note { note: 0, instr: 0, vol: 0, efx: 0, efxData: 0 }; MAX_CHANNELS];
 
 // globally accessed
-#[no_mangle]
 pub static mut playMode: i8 = 0;
-#[no_mangle]
 pub static mut songPlaying: bool = false;
-#[no_mangle]
 pub static mut audioPaused: bool = false;
-#[no_mangle]
 pub static mut musicPaused: bool = false;
 /* volatile */
-#[no_mangle]
 pub static mut replayerBusy: bool = false;
-#[no_mangle]
 pub static mut note2PeriodLUT: *const u16 = std::ptr::null();
-#[no_mangle]
 pub static mut patternNumRows: [i16; MAX_PATTERNS] = [0; MAX_PATTERNS];
-#[no_mangle]
 pub static mut channel: [Channel; MAX_CHANNELS] = unsafe { std::mem::zeroed() };
-#[no_mangle]
 pub static mut song: Song = unsafe { std::mem::zeroed() };
 /// 128 instruments + extra placeholder instruments (0, 130, 131).
-#[no_mangle]
 pub static mut instr: [*mut Instr; 128 + 4] = [null_mut(); 128 + 4];
-#[no_mangle]
 pub static mut pattern: [*mut Note; MAX_PATTERNS] = [null_mut(); MAX_PATTERNS];
 
 #[inline(always)]
@@ -404,8 +381,7 @@ unsafe fn env_point(points: *const [i16; 2], idx: isize) -> [i16; 2] {
 /* ----------------------------------------------------------------------- */
 
 /// Removes trailing spaces and 0x1A chars, and terminates at `lastChrPos+1`.
-#[no_mangle]
-pub unsafe extern "C" fn fixString(str: *mut c_char, lastChrPos: i32) {
+pub unsafe fn fixString(str: *mut c_char, lastChrPos: i32) {
     let mut i = lastChrPos;
     while i >= 0 {
         let c = str.offset(i as isize);
@@ -419,13 +395,11 @@ pub unsafe extern "C" fn fixString(str: *mut c_char, lastChrPos: i32) {
     *str.offset(lastChrPos as isize + 1) = 0;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn fixSongName() {
+pub unsafe fn fixSongName() {
     fixString(song.name.as_mut_ptr(), 19);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn fixInstrAndSampleNames(insNum: i16) {
+pub unsafe fn fixInstrAndSampleNames(insNum: i16) {
     fixString(song.instrName[insNum as usize].as_mut_ptr(), 21);
     let ins = instr[insNum as usize];
     if !ins.is_null() {
@@ -435,8 +409,7 @@ pub unsafe extern "C" fn fixInstrAndSampleNames(insNum: i16) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn resetReplayerState() {
+pub unsafe fn resetReplayerState() {
     song.pattDelTime = 0;
     song.pattDelTime2 = 0;
     song.posJumpFlag = false;
@@ -470,8 +443,7 @@ unsafe fn with_audio_locked<R>(f: impl FnOnce() -> R) -> R {
     r
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn resetChannels() {
+pub unsafe fn resetChannels() {
     with_audio_locked(|| {
         channel = std::mem::zeroed();
 
@@ -488,14 +460,12 @@ pub unsafe extern "C" fn resetChannels() {
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setSongModifiedFlag() {
+pub unsafe fn setSongModifiedFlag() {
     song.isModified = true;
     std::ptr::write_volatile(addr_of_mut!(editor.updateWindowTitle), true);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn removeSongModifiedFlag() {
+pub unsafe fn removeSongModifiedFlag() {
     song.isModified = false;
     std::ptr::write_volatile(addr_of_mut!(editor.updateWindowTitle), true);
 }
@@ -505,8 +475,7 @@ pub unsafe extern "C" fn removeSongModifiedFlag() {
 /// Uses only 5 finetune bits (like FT2's replayer), so that the resulting
 /// finetune is the same when loading it in a tracker that *does* support
 /// the full 8 finetune bits.
-#[no_mangle]
-pub unsafe extern "C" fn setSampleC4Hz(s: *mut Sample, dC4Hz: f64) {
+pub unsafe fn setSampleC4Hz(s: *mut Sample, dC4Hz: f64) {
     let dC4Hz = if dC4Hz <= 0.0 { 44100.0 } else { dC4Hz };
 
     let dC4PeriodOffset = ((NOTE_C4 * 16) + 16) as f64;
@@ -519,8 +488,7 @@ pub unsafe extern "C" fn setSampleC4Hz(s: *mut Sample, dC4Hz: f64) {
     (*s).relativeNote = (((note & !31) >> 4) - NOTE_C4) as i8;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setPatternLen(pattNum: u16, numRows: i16) {
+pub unsafe fn setPatternLen(pattNum: u16, numRows: i16) {
     if (numRows < 1 || numRows as usize > MAX_PATT_LEN) || numRows == patternNumRows[pattNum as usize] {
         return;
     }
@@ -552,8 +520,7 @@ pub unsafe extern "C" fn setPatternLen(pattNum: u16, numRows: i16) {
     ui.updatePosSections = true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn getUsedSamples(smpNum: i16) -> i16 {
+pub unsafe fn getUsedSamples(smpNum: i16) -> i16 {
     let ins = instr[smpNum as usize];
     if ins.is_null() {
         return 0;
@@ -575,8 +542,7 @@ pub unsafe extern "C" fn getUsedSamples(smpNum: i16) -> i16 {
     i + 1
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn getRealUsedSamples(smpNum: i16) -> i16 {
+pub unsafe fn getRealUsedSamples(smpNum: i16) -> i16 {
     let ins = instr[smpNum as usize];
     if ins.is_null() {
         return 0;
@@ -614,25 +580,21 @@ unsafe fn period2Ft2Delta(period: u32) -> i32 {
     ft2_delta as i32
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn period2VoiceDelta(period: u32) -> i64 {
+pub unsafe fn period2VoiceDelta(period: u32) -> i64 {
     ((period2Ft2Delta(period) as f64 * dDeltaMul) + 0.5) as i64
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn period2ScopeDelta(period: u32) -> i64 {
+pub unsafe fn period2ScopeDelta(period: u32) -> i64 {
     ((period2Ft2Delta(period) as f64 * dScopeDeltaMul) + 0.5) as i64
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn period2ScopeDrawDelta(period: u32) -> i64 {
+pub unsafe fn period2ScopeDrawDelta(period: u32) -> i64 {
     ((period2Ft2Delta(period) as f64 * dScopeDrawDeltaMul) + 0.5) as i64
 }
 
 /// Returns nominal FT2 C-4 voice rate (depending on finetune, relativeNote
 /// and linear/Amiga period mode).
-#[no_mangle]
-pub unsafe extern "C" fn getSampleC4Hz(s: *mut Sample) -> i32 {
+pub unsafe fn getSampleC4Hz(s: *mut Sample) -> i32 {
     let note = NOTE_C4 + (*s).relativeNote as i32;
     if note < 0 || note >= (10 * 12) - 1 {
         return 0; // also returns 0 for B-9 (note is bugged in FT2)
@@ -655,8 +617,7 @@ pub unsafe extern "C" fn getSampleC4Hz(s: *mut Sample) -> i32 {
     hz.max(0)
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setLinearPeriods(linearPeriodsFlag: bool) {
+pub unsafe fn setLinearPeriods(linearPeriodsFlag: bool) {
     pauseAudio();
 
     audio.linearPeriodsFlag = linearPeriodsFlag;
@@ -674,8 +635,7 @@ pub unsafe extern "C" fn setLinearPeriods(linearPeriodsFlag: bool) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn resetVolumes(ch: *mut Channel) {
+pub unsafe fn resetVolumes(ch: *mut Channel) {
     (*ch).realVol = (*ch).oldVol;
     (*ch).outVol = (*ch).oldVol;
     (*ch).outPan = (*ch).oldPan;
@@ -683,8 +643,7 @@ pub unsafe extern "C" fn resetVolumes(ch: *mut Channel) {
     (*ch).status |= CS_UPDATE_VOL + CS_UPDATE_PAN + CS_USE_QUICK_VOLRAMP;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn triggerInstrument(ch: *mut Channel) {
+pub unsafe fn triggerInstrument(ch: *mut Channel) {
     // reset vibrato pos
     if (*ch).vibTremCtrl & 0x04 == 0 {
         (*ch).vibratoPos = 0;
@@ -739,8 +698,7 @@ pub unsafe extern "C" fn triggerInstrument(ch: *mut Channel) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn keyOff(ch: *mut Channel) {
+pub unsafe fn keyOff(ch: *mut Channel) {
     (*ch).keyOff = true;
 
     let ins = (*ch).instrPtr;
@@ -765,8 +723,7 @@ pub unsafe extern "C" fn keyOff(ch: *mut Channel) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn calcReplayerVars(referenceFt2AudioFreq: i32, audioFreq: i32) {
+pub unsafe fn calcReplayerVars(referenceFt2AudioFreq: i32, audioFreq: i32) {
     if audioFreq <= 0 {
         return;
     }
@@ -821,8 +778,7 @@ pub unsafe extern "C" fn calcReplayerVars(referenceFt2AudioFreq: i32, audioFreq:
 }
 
 /// For the piano in Instr. Ed. (values outside 0..95 can and will happen).
-#[no_mangle]
-pub unsafe extern "C" fn getPianoKey(period: i32, finetune: i8, relativeNote: i8) -> i32 {
+pub unsafe fn getPianoKey(period: i32, finetune: i8, relativeNote: i8) -> i32 {
     if audio.linearPeriodsFlag {
         let mut period = period >> 2;
         period += (finetune >> 3) as i32;
@@ -856,8 +812,7 @@ pub unsafe extern "C" fn getPianoKey(period: i32, finetune: i8, relativeNote: i8
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn triggerNote(note: u8, efx: u8, efxData: u8, ch: *mut Channel) {
+pub unsafe fn triggerNote(note: u8, efx: u8, efxData: u8, ch: *mut Channel) {
     let mut note = note;
 
     if note == NOTE_OFF {
@@ -1725,8 +1680,7 @@ unsafe fn tick_envelope(
     env_val
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn updateVolPanAutoVib(ch: *mut Channel) {
+pub unsafe fn updateVolPanAutoVib(ch: *mut Channel) {
     let ins = (*ch).instrPtr;
 
     // *** FADEOUT ON KEY OFF ***
@@ -2340,8 +2294,7 @@ unsafe fn getNextPos() {
 }
 
 /// Stops reading pattern data.
-#[no_mangle]
-pub unsafe extern "C" fn pauseMusic() {
+pub unsafe fn pauseMusic() {
     std::ptr::write_volatile(addr_of_mut!(musicPaused), true);
     while vread!(replayerBusy) {
         std::hint::spin_loop();
@@ -2349,14 +2302,12 @@ pub unsafe extern "C" fn pauseMusic() {
 }
 
 /// Starts reading pattern data.
-#[no_mangle]
-pub unsafe extern "C" fn resumeMusic() {
+pub unsafe fn resumeMusic() {
     std::ptr::write_volatile(addr_of_mut!(musicPaused), false);
 }
 
 /// Periodically called from the audio callback.
-#[no_mangle]
-pub unsafe extern "C" fn tickReplayer() {
+pub unsafe fn tickReplayer() {
     let num_channels = song.numChannels.max(0) as usize;
 
     if !songPlaying {
@@ -2424,8 +2375,7 @@ pub unsafe extern "C" fn tickReplayer() {
 /*                             SONG POSITION                               */
 /* ----------------------------------------------------------------------- */
 
-#[no_mangle]
-pub unsafe extern "C" fn resetMusic() {
+pub unsafe fn resetMusic() {
     with_audio_locked(|| {
         song.tick = 1;
         stopVoices();
@@ -2439,8 +2389,7 @@ pub unsafe extern "C" fn resetMusic() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setSongPos(songPos: i16, row: i16, resetTick: bool) {
+pub unsafe fn setSongPos(songPos: i16, row: i16, resetTick: bool) {
     with_audio_locked(|| {
         if songPos > -1 {
             song.songPos = songPos;
@@ -2486,8 +2435,7 @@ pub unsafe extern "C" fn setSongPos(songPos: i16, row: i16, resetTick: bool) {
 /* ----------------------------------------------------------------------- */
 
 /// Delta-decode sample data (stereo is mixed to mono, in the left half).
-#[no_mangle]
-pub unsafe extern "C" fn delta2Samp(p: *mut i8, length: i32, smpFlags: u8) {
+pub unsafe fn delta2Samp(p: *mut i8, length: i32, smpFlags: u8) {
     let sample_16bit = smpFlags & SAMPLE_16BIT != 0;
     let stereo = smpFlags & SAMPLE_STEREO != 0;
 
@@ -2535,8 +2483,7 @@ pub unsafe extern "C" fn delta2Samp(p: *mut i8, length: i32, smpFlags: u8) {
 }
 
 /// Delta-encode sample data.
-#[no_mangle]
-pub unsafe extern "C" fn samp2Delta(p: *mut i8, length: i32, smpFlags: u8) {
+pub unsafe fn samp2Delta(p: *mut i8, length: i32, smpFlags: u8) {
     let length = length.max(0) as usize;
     if smpFlags & SAMPLE_16BIT != 0 {
         let s = std::slice::from_raw_parts_mut(p as *mut i16, length);
@@ -2558,8 +2505,7 @@ pub unsafe extern "C" fn samp2Delta(p: *mut i8, length: i32, smpFlags: u8) {
 }
 
 /// Changes sample sign (unsigned <-> signed); stereo is mixed to mono.
-#[no_mangle]
-pub unsafe extern "C" fn conv8BitSample(p: *mut i8, length: i32, stereo: bool) {
+pub unsafe fn conv8BitSample(p: *mut i8, length: i32, stereo: bool) {
     if stereo {
         let length = (length >> 1).max(0) as usize;
         let s = std::slice::from_raw_parts_mut(p, length * 2);
@@ -2576,8 +2522,7 @@ pub unsafe extern "C" fn conv8BitSample(p: *mut i8, length: i32, stereo: bool) {
 }
 
 /// Changes sample sign (unsigned <-> signed); stereo is mixed to mono.
-#[no_mangle]
-pub unsafe extern "C" fn conv16BitSample(p: *mut i8, length: i32, stereo: bool) {
+pub unsafe fn conv16BitSample(p: *mut i8, length: i32, stereo: bool) {
     let p16 = p as *mut i16;
     if stereo {
         let length = (length >> 1).max(0) as usize;
@@ -2599,8 +2544,7 @@ pub unsafe extern "C" fn conv16BitSample(p: *mut i8, length: i32, stereo: bool) 
 /* ----------------------------------------------------------------------- */
 // Instruments and patterns are malloc'd: other C code allocates/frees them too.
 
-#[no_mangle]
-pub unsafe extern "C" fn allocateInstr(insNum: i16) -> bool {
+pub unsafe fn allocateInstr(insNum: i16) -> bool {
     if !instr[insNum as usize].is_null() {
         return false; // already allocated
     }
@@ -2634,8 +2578,7 @@ unsafe fn free_instr_and_samples(ins_num: usize) {
     instr[ins_num] = null_mut();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn freeInstr(insNum: i32) {
+pub unsafe fn freeInstr(insNum: i32) {
     if instr[insNum as usize].is_null() {
         return; // not allocated
     }
@@ -2645,8 +2588,7 @@ pub unsafe extern "C" fn freeInstr(insNum: i32) {
     resumeAudio();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn freeAllInstr() {
+pub unsafe fn freeAllInstr() {
     pauseAudio(); // channel instrument pointers are now cleared
     for i in 1..=MAX_INST {
         if !instr[i].is_null() {
@@ -2656,8 +2598,7 @@ pub unsafe extern "C" fn freeAllInstr() {
     resumeAudio();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn freeSample(insNum: i16, smpNum: i16) {
+pub unsafe fn freeSample(insNum: i16, smpNum: i16) {
     let ins = instr[insNum as usize];
     if ins.is_null() {
         return; // instrument not allocated
@@ -2675,8 +2616,7 @@ pub unsafe extern "C" fn freeSample(insNum: i16, smpNum: i16) {
     resumeAudio();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn freeAllPatterns() {
+pub unsafe fn freeAllPatterns() {
     pauseAudio();
     for p in pattern.iter_mut() {
         if !p.is_null() {
@@ -2687,8 +2627,7 @@ pub unsafe extern "C" fn freeAllPatterns() {
     resumeAudio();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setStdEnvelope(ins: *mut Instr, i: i16, type_: u8) {
+pub unsafe fn setStdEnvelope(ins: *mut Instr, i: i16, type_: u8) {
     if ins.is_null() {
         return;
     }
@@ -2701,7 +2640,7 @@ pub unsafe extern "C" fn setStdEnvelope(ins: *mut Instr, i: i16, type_: u8) {
 /// Copies stored envelope preset `i` from the config (`type_`: 1 volume, 2 panning).
 /// The C took the pan envelope's points from preset `i` but its length,
 /// sustain, loop and flags from preset 0; this function is unused, and the
-/// instrument editor's own copy uses `i` throughout, as here (see C_BUGS.md).
+/// instrument editor's own copy uses `i` throughout, as here.
 unsafe fn copy_std_envelope(ins: &mut Instr, i: usize, type_: u8) {
     let c = &crate::ft2_config::config;
     let Some(points) = { c.stdEnvPoints }.get(i).copied() else { return };
@@ -2728,8 +2667,7 @@ unsafe fn copy_std_envelope(ins: &mut Instr, i: usize, type_: u8) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setNoEnvelope(ins: *mut Instr) {
+pub unsafe fn setNoEnvelope(ins: *mut Instr) {
     if ins.is_null() {
         return;
     }
@@ -2764,8 +2702,7 @@ pub unsafe extern "C" fn setNoEnvelope(ins: *mut Instr) {
     resumeMusic();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn patternEmpty(pattNum: u16) -> bool {
+pub unsafe fn patternEmpty(pattNum: u16) -> bool {
     let p = pattern[pattNum as usize];
     if p.is_null() {
         return true;
@@ -2775,8 +2712,7 @@ pub unsafe extern "C" fn patternEmpty(pattNum: u16) -> bool {
     std::slice::from_raw_parts(p as *const u8, len).iter().all(|&b| b == 0)
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn updateChanNums() {
+pub unsafe fn updateChanNums() {
     let max_channels_shown = getMaxVisibleChannels() as i32;
 
     let channels_shown = song.numChannels.min(max_channels_shown);
@@ -2823,8 +2759,7 @@ unsafe fn free_reserved_instr(i: usize) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn closeReplayer() {
+pub unsafe fn closeReplayer() {
     freeAllInstr();
     freeAllPatterns();
 
@@ -2836,15 +2771,13 @@ pub unsafe extern "C" fn closeReplayer() {
     freeWindowedSincTables();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn calcMiscReplayerVars() {
+pub unsafe fn calcMiscReplayerVars() {
     for (i, v) in logTab.iter_mut().enumerate() {
         *v = (16777216.0 * (i as f64 * (1.0 / 768.0)).exp2()).round() as u32;
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setupReplayer() -> bool {
+pub unsafe fn setupReplayer() -> bool {
     patternNumRows = [64; MAX_PATTERNS];
 
     playMode = PLAYMODE_IDLE;
@@ -2903,8 +2836,7 @@ pub unsafe extern "C" fn setupReplayer() -> bool {
 /*                                PLAYBACK                                 */
 /* ----------------------------------------------------------------------- */
 
-#[no_mangle]
-pub unsafe extern "C" fn startPlaying(mode: i8, row: i16) {
+pub unsafe fn startPlaying(mode: i8, row: i16) {
     lockMixerCallback();
 
     if mode == PLAYMODE_PATT || mode == PLAYMODE_RECPATT {
@@ -2934,8 +2866,7 @@ pub unsafe extern "C" fn startPlaying(mode: i8, row: i16) {
     ui.updatePatternEditor = true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn stopPlaying() {
+pub unsafe fn stopPlaying() {
     let song_was_playing = songPlaying;
     playMode = PLAYMODE_IDLE;
     songPlaying = false;
@@ -2977,8 +2908,7 @@ pub unsafe extern "C" fn stopPlaying() {
 }
 
 /// From keyboard/smp. ed.
-#[no_mangle]
-pub unsafe extern "C" fn playTone(chNum: u8, insNum: u8, note: u8, vol: i8, midiVibDepth: u16, midiPitch: u16) {
+pub unsafe fn playTone(chNum: u8, insNum: u8, note: u8, vol: i8, midiVibDepth: u16, midiPitch: u16) {
     let ins = instr[insNum as usize];
     if ins.is_null() {
         return;
@@ -3109,14 +3039,12 @@ unsafe fn play_sample_common(
 }
 
 /// Smp. ed.
-#[no_mangle]
-pub unsafe extern "C" fn playSample(chNum: u8, insNum: u8, smpNum: u8, note: u8, midiVibDepth: u16, midiPitch: u16) {
+pub unsafe fn playSample(chNum: u8, insNum: u8, smpNum: u8, note: u8, midiVibDepth: u16, midiPitch: u16) {
     play_sample_common(chNum, insNum, smpNum, note, midiVibDepth, midiPitch, None);
 }
 
 /// Smp. ed.
-#[no_mangle]
-pub unsafe extern "C" fn playRange(
+pub unsafe fn playRange(
     chNum: u8,
     insNum: u8,
     smpNum: u8,
@@ -3129,8 +3057,7 @@ pub unsafe extern "C" fn playRange(
     play_sample_common(chNum, insNum, smpNum, note, midiVibDepth, midiPitch, Some((smpOffset, length)));
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn stopVoices() {
+pub unsafe fn stopVoices() {
     with_audio_locked(|| {
         for i in 0..MAX_CHANNELS {
             lastChInstr[i].smpNum = 255;
@@ -3173,8 +3100,7 @@ pub unsafe extern "C" fn stopVoices() {
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setNewSongPos(pos: i32) {
+pub unsafe fn setNewSongPos(pos: i32) {
     resetReplayerState(); // FT2 bugfix
     setSongPos(pos as i16, 0, RESET_SONG_TICK);
 
@@ -3184,8 +3110,7 @@ pub unsafe extern "C" fn setNewSongPos(pos: i32) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn decSongPos() {
+pub unsafe fn decSongPos() {
     if song.songPos == 0 {
         return;
     }
@@ -3197,8 +3122,7 @@ pub unsafe extern "C" fn decSongPos() {
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn incSongPos() {
+pub unsafe fn incSongPos() {
     if song.songPos as i32 == song.songLength as i32 - 1 {
         return;
     }
@@ -3219,8 +3143,7 @@ unsafe fn update_after_instr_change() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn decCurIns() {
+pub unsafe fn decCurIns() {
     if editor.curInstr <= 1 {
         return;
     }
@@ -3234,8 +3157,7 @@ pub unsafe extern "C" fn decCurIns() {
     update_after_instr_change();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn incCurIns() {
+pub unsafe fn incCurIns() {
     if editor.curInstr as usize >= MAX_INST {
         return;
     }
@@ -3259,8 +3181,7 @@ unsafe fn update_after_smp_change() {
     updateNewSample();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn decCurSmp() {
+pub unsafe fn decCurSmp() {
     if editor.curSmp == 0 {
         return;
     }
@@ -3270,8 +3191,7 @@ pub unsafe extern "C" fn decCurSmp() {
     update_after_smp_change();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn incCurSmp() {
+pub unsafe fn incCurSmp() {
     if editor.curSmp as usize >= MAX_SMP_PER_INST - 1 {
         return;
     }
@@ -3286,30 +3206,25 @@ pub unsafe extern "C" fn incCurSmp() {
     update_after_smp_change();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbPlaySong() {
+pub unsafe fn pbPlaySong() {
     startPlaying(PLAYMODE_SONG, 0);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbPlayPtn() {
+pub unsafe fn pbPlayPtn() {
     startPlaying(PLAYMODE_PATT, 0);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbRecSng() {
+pub unsafe fn pbRecSng() {
     startPlaying(PLAYMODE_RECSONG, 0);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbRecPtn() {
+pub unsafe fn pbRecPtn() {
     startPlaying(PLAYMODE_RECPATT, 0);
 }
 
 /// Main thread: consume the audio/video sync queues up to "now" and update
 /// the scopes and the GUI's replayer position (BPM, speed, row, ...).
-#[no_mangle]
-pub unsafe extern "C" fn setSyncedReplayerVars() {
+pub unsafe fn setSyncedReplayerVars() {
     let mut scope_update_status = [0u8; MAX_CHANNELS];
 
     pattSyncEntry = null_mut();

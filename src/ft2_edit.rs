@@ -4,7 +4,7 @@
 //! blocks with the copy/paste/transparency masks, instrument remapping and
 //! volume scale-fading.
 //!
-//! Differences from the C (see C_BUGS.md):
+//! Differences from the C:
 //! - pasting used the copy mask; it now uses the paste mask (the "Paste
 //!   mask" check boxes had no effect).
 //! - recording a key release ("Rec. release") at the end of a pattern while
@@ -63,7 +63,6 @@ const SDL_SCANCODE_EQUALS: c_int = 46;
 const EMPTY_NOTE: Note = Note { note: 0, instr: 0, vol: 0, efx: 0, efxData: 0 };
 
 extern "C" {
-    // not ported yet
     fn atof(s: *const c_char) -> f64;
 }
 
@@ -192,8 +191,7 @@ unsafe fn testNoteKeys(scancode: c_int) -> bool {
 }
 
 /// When the cursor is at the note slot.
-#[no_mangle]
-pub unsafe extern "C" fn testNoteKeysRelease(scancode: c_int) {
+pub unsafe fn testNoteKeysRelease(scancode: c_int) {
     let noteNum = scancodeKeyToNote(scancode); // convert key scancode to note number
     if noteNum > 0 && noteNum <= 96 {
         recordNote(noteNum as u8, 0); // release note
@@ -378,8 +376,7 @@ unsafe fn evaluateTimeStamp() -> (i16, i16, i16, i16) {
 
 /// Plays/records a note (`vol` -1: default volume, 0: key released).
 /// Directly ported from the original FT2 code - what a mess, but it works...
-#[no_mangle]
-pub unsafe extern "C" fn recordNote(noteNum: u8, mut vol: i8) {
+pub unsafe fn recordNote(noteNum: u8, mut vol: i8) {
     let oldRow = editor.row;
 
     let (mut songPos, mut pattNum, mut row, tick) = if songPlaying {
@@ -564,8 +561,7 @@ pub unsafe extern "C" fn recordNote(noteNum: u8, mut vol: i8) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn handleEditKeys(keycode: i32, scancode: c_int) -> bool {
+pub unsafe fn handleEditKeys(keycode: i32, scancode: c_int) -> bool {
     // special case for delete - manipulate note data
     if keycode == SDLK_DELETE {
         if !editMode() && !recMode() {
@@ -627,8 +623,7 @@ pub unsafe extern "C" fn handleEditKeys(keycode: i32, scancode: c_int) -> bool {
 
 /* ------------------------------- macros -------------------------------- */
 
-#[no_mangle]
-pub unsafe extern "C" fn writeToMacroSlot(slot: u8) {
+pub unsafe fn writeToMacroSlot(slot: u8) {
     let (curPattern, row) = editPos();
 
     let mut writeVol: u16 = 0;
@@ -647,8 +642,7 @@ pub unsafe extern "C" fn writeToMacroSlot(slot: u8) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn writeFromMacroSlot(slot: u8) {
+pub unsafe fn writeFromMacroSlot(slot: u8) {
     let (curPattern, row) = editPos();
 
     if !editMode() && !recMode() {
@@ -684,8 +678,7 @@ pub unsafe extern "C" fn writeFromMacroSlot(slot: u8) {
 
 /* ------------------------- insert/delete notes ------------------------- */
 
-#[no_mangle]
-pub unsafe extern "C" fn insertPatternNote() {
+pub unsafe fn insertPatternNote() {
     let (curPattern, row) = editPos();
 
     if !editMode() && !recMode() {
@@ -715,8 +708,7 @@ pub unsafe extern "C" fn insertPatternNote() {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn insertPatternLine() {
+pub unsafe fn insertPatternLine() {
     let (curPattern, row) = editPos();
 
     if !editMode() && !recMode() {
@@ -763,8 +755,7 @@ unsafe fn rowUp(row: i16) -> Option<i16> {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn deletePatternNote() {
+pub unsafe fn deletePatternNote() {
     let (curPattern, row) = editPos();
 
     if !editMode() && !recMode() {
@@ -790,8 +781,7 @@ pub unsafe extern "C" fn deletePatternNote() {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn deletePatternLine() {
+pub unsafe fn deletePatternLine() {
     let (curPattern, row) = editPos();
 
     if !editMode() && !recMode() {
@@ -935,8 +925,7 @@ unsafe fn doTranspose(mode: u8, addValue: i8, allInstrumentsFlag: bool) {
 macro_rules! transpose_fns {
     ($($name:ident: $mode:expr, $add:expr, $all:expr;)*) => {
         $(
-            #[no_mangle]
-            pub unsafe extern "C" fn $name() {
+            pub unsafe fn $name() {
                 doTranspose($mode, $add, $all);
             }
         )*
@@ -1031,8 +1020,7 @@ unsafe fn pasteNote(src: &Note, dst: &mut Note) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cutTrack() {
+pub unsafe fn cutTrack() {
     let curPattern = read_volatile(addr_of!(editor.editPattern));
 
     if pattern[curPattern as usize].is_null() {
@@ -1062,8 +1050,7 @@ pub unsafe extern "C" fn cutTrack() {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn copyTrack() {
+pub unsafe fn copyTrack() {
     let curPattern = read_volatile(addr_of!(editor.editPattern));
 
     if !pattern[curPattern as usize].is_null() {
@@ -1078,8 +1065,7 @@ pub unsafe extern "C" fn copyTrack() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pasteTrack() {
+pub unsafe fn pasteTrack() {
     let curPattern = read_volatile(addr_of!(editor.editPattern));
 
     if trkBufLen == 0 || !allocatePattern(curPattern) {
@@ -1100,8 +1086,7 @@ pub unsafe extern "C" fn pasteTrack() {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cutPattern() {
+pub unsafe fn cutPattern() {
     let curPattern = read_volatile(addr_of!(editor.editPattern));
 
     if pattern[curPattern as usize].is_null() {
@@ -1134,8 +1119,7 @@ pub unsafe extern "C" fn cutPattern() {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn copyPattern() {
+pub unsafe fn copyPattern() {
     let curPattern = read_volatile(addr_of!(editor.editPattern));
 
     if !pattern[curPattern as usize].is_null() {
@@ -1152,8 +1136,7 @@ pub unsafe extern "C" fn copyPattern() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pastePattern() {
+pub unsafe fn pastePattern() {
     let curPattern = read_volatile(addr_of!(editor.editPattern));
 
     if ptnBufLen == 0 {
@@ -1194,8 +1177,7 @@ unsafe fn blockArea() -> Option<(u16, i32, i32, i32, i32)> {
     (!pattern[curPattern as usize].is_null() && y1 >= 0 && x1 >= 0 && x2 >= 0 && y2 >= 0).then_some((curPattern, x1, x2, y1, y2))
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cutBlock() {
+pub unsafe fn cutBlock() {
     let Some((curPattern, x1, x2, y1, y2)) = blockArea() else { return };
 
     pauseMusic();
@@ -1224,8 +1206,7 @@ pub unsafe extern "C" fn cutBlock() {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn copyBlock() {
+pub unsafe fn copyBlock() {
     let Some((curPattern, x1, x2, y1, y2)) = blockArea() else { return };
 
     for x in x1..=x2 {
@@ -1239,8 +1220,7 @@ pub unsafe extern "C" fn copyBlock() {
     blockCopied = true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pasteBlock() {
+pub unsafe fn pasteBlock() {
     let (curPattern, curRow) = editPos();
 
     if !blockCopied || !allocatePattern(curPattern) {
@@ -1319,8 +1299,7 @@ unsafe fn remapInstrXY(pattNum: u16, mut x1: i32, y1: i32, mut x2: i32, y2: i32,
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn remapBlock() {
+pub unsafe fn remapBlock() {
     let (curPattern, markX1, markX2, markY1, markY2) = markPos();
 
     if editor.srcInstr == editor.curInstr || markY1 >= markY2 {
@@ -1336,8 +1315,7 @@ pub unsafe extern "C" fn remapBlock() {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn remapTrack() {
+pub unsafe fn remapTrack() {
     let curPattern = read_volatile(addr_of!(editor.editPattern));
 
     if editor.srcInstr == editor.curInstr {
@@ -1353,8 +1331,7 @@ pub unsafe extern "C" fn remapTrack() {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn remapPattern() {
+pub unsafe fn remapPattern() {
     let curPattern = read_volatile(addr_of!(editor.editPattern));
 
     if editor.srcInstr == editor.curInstr {
@@ -1370,8 +1347,7 @@ pub unsafe extern "C" fn remapPattern() {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn remapSong() {
+pub unsafe fn remapSong() {
     if editor.srcInstr == editor.curInstr {
         return;
     }
@@ -1516,8 +1492,7 @@ unsafe fn scaleFade(curPattern: u16, x1: i32, x2: i32, y1: i32, y2: i32, numRows
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn scaleFadeVolumeTrack() {
+pub unsafe fn scaleFadeVolumeTrack() {
     if !askForScaleFade(c"Volume scale-fade track (start-, end scale)") {
         return;
     }
@@ -1531,8 +1506,7 @@ pub unsafe extern "C" fn scaleFadeVolumeTrack() {
     scaleFade(curPattern, cursor.ch as i32, cursor.ch as i32, 0, numRows, numRows);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn scaleFadeVolumePattern() {
+pub unsafe fn scaleFadeVolumePattern() {
     if !askForScaleFade(c"Volume scale-fade pattern (start-, end scale)") {
         return;
     }
@@ -1546,8 +1520,7 @@ pub unsafe extern "C" fn scaleFadeVolumePattern() {
     scaleFade(curPattern, 0, song.numChannels - 1, 0, numRows, numRows);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn scaleFadeVolumeBlock() {
+pub unsafe fn scaleFadeVolumeBlock() {
     if !askForScaleFade(c"Volume scale-fade block (start-, end scale)") {
         return;
     }
@@ -1563,16 +1536,14 @@ pub unsafe extern "C" fn scaleFadeVolumeBlock() {
 
 /* ------------------------------- masks --------------------------------- */
 
-#[no_mangle]
-pub unsafe extern "C" fn toggleCopyMaskEnable() {
+pub unsafe fn toggleCopyMaskEnable() {
     editor.copyMaskEnable ^= true;
 }
 
 macro_rules! mask_fns {
     ($($name:ident: $field:ident[$i:expr];)*) => {
         $(
-            #[no_mangle]
-            pub unsafe extern "C" fn $name() {
+            pub unsafe fn $name() {
                 editor.$field[$i] ^= 1;
             }
         )*

@@ -7,28 +7,12 @@
 
 #![allow(non_snake_case)]
 
-use std::ffi::{c_char, c_int};
+use std::ffi::c_int;
 
 use super::common::*;
 use crate::ft2_structs::Unichar;
 
 pub use super::driver::{normalize32BitFloatToSigned16Bit, normalize64BitFloatToSigned16Bit, normalizeSigned32Bit};
-
-extern "C" {
-    // ft2_sysreqs.c
-    pub fn okBoxThreadSafe(type_: i16, headline: *const c_char, text: *const c_char, cb: Option<extern "C" fn()>) -> i16;
-}
-
-/// Set when `fread_smp` had to clip a read (where the C overflowed the heap),
-/// so the differential tests know not to run the C on that input.
-#[cfg(test)]
-pub static mut SMP_READ_CLIPPED: bool = false;
-
-/// Set when a loader returns sample data it never wrote (the C does the same:
-/// e.g. 64-bit integer WAVs pass its checks but aren't converted), so the
-/// differential tests don't compare that data.
-#[cfg(test)]
-pub static mut SMP_DATA_UNINIT: bool = false;
 
 /// Bytes allocated by `allocateSmpData(s, length, sample16Bit)` (from `dataPtr` on,
 /// without the padding; the C does `length <<= 1` on an int32).
@@ -48,11 +32,6 @@ pub unsafe fn fread_smp(dst: *mut i8, size: usize, n: usize, f: *mut File, cap: 
     let total = size.wrapping_mul(n);
     if total as i64 <= cap {
         return fread(dst as *mut std::ffi::c_void, size, n, f);
-    }
-
-    #[cfg(test)]
-    {
-        SMP_READ_CLIPPED = true;
     }
 
     if total == 0 {
@@ -187,7 +166,7 @@ pub unsafe fn f64_to_s16(data: *mut i8, length: u32) {
 
 #[cfg(not(windows))]
 extern "C" {
-    fn strcasecmp(a: *const c_char, b: *const c_char) -> c_int;
+    fn strcasecmp(a: *const std::ffi::c_char, b: *const std::ffi::c_char) -> c_int;
 }
 #[cfg(windows)]
 extern "C" {

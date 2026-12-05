@@ -51,19 +51,16 @@ extern "C" {
     pub fn malloc(size: usize) -> *mut c_void;
     pub fn calloc(n: usize, size: usize) -> *mut c_void;
     pub fn free(p: *mut c_void);
-
-    // sample data (ft2_sample_ed.c)
 }
 
 /// The message box the loaders use (set by the loader driver: the
 /// thread-safe variant while loading in a thread). Text only: the C's was a
 /// printf-style variadic function pointer; the Rust loaders format the text.
-pub static mut loaderMsgBox: Option<unsafe extern "C" fn(text: *const c_char)> = None;
+pub static mut loaderMsgBox: Option<unsafe fn(text: *const c_char)> = None;
 
 /// The yes/no style request the loaders use (set by the loader driver).
-#[no_mangle]
 pub static mut loaderSysReq: Option<
-    unsafe extern "C" fn(type_: i16, headline: *const c_char, text: *const c_char, cb: Option<extern "C" fn()>) -> i16,
+    unsafe fn(type_: i16, headline: *const c_char, text: *const c_char, cb: Option<unsafe fn()>) -> i16,
 > = None;
 
 /// `loaderMsgBox(text)`

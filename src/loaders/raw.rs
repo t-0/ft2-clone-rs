@@ -7,10 +7,10 @@
 use std::ptr::addr_of_mut;
 
 use super::common::*;
-use super::smp_common::{alloc_bytes, fread_smp, okBoxThreadSafe};
+use super::smp_common::{alloc_bytes, fread_smp};
+use crate::widgets::sysreqs::okBoxThreadSafe;
 
-#[no_mangle]
-pub unsafe extern "C" fn loadRAW(f: *mut File, filesize: u32) -> bool {
+pub unsafe fn loadRAW(f: *mut File, filesize: u32) -> bool {
     let s = addr_of_mut!(tmpSmp);
 
     if !allocateSmpData(s, filesize as i32, false) {

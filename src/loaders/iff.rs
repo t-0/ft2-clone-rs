@@ -15,8 +15,7 @@ use super::common::*;
 use super::smp_common::{alloc_bytes, fread_smp};
 use crate::ft2_replayer::{setSampleC4Hz, LOOP_FORWARD, SAMPLE_16BIT};
 
-#[no_mangle]
-pub unsafe extern "C" fn loadIFF(f: *mut File, filesize: u32) -> bool {
+pub unsafe fn loadIFF(f: *mut File, filesize: u32) -> bool {
     let s = addr_of_mut!(tmpSmp);
 
     if filesize < 12 {

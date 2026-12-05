@@ -39,8 +39,8 @@ pub struct PushButton {
     pub delayFrames: u8,
     pub caption: *mut c_char,
     pub caption2: *mut c_char,
-    pub callbackFuncOnDown: Option<unsafe extern "C" fn()>,
-    pub callbackFuncOnUp: Option<unsafe extern "C" fn()>,
+    pub callbackFuncOnDown: Option<unsafe fn()>,
+    pub callbackFuncOnUp: Option<unsafe fn()>,
     pub state: u8,
     pub bitmapFlag: bool,
     pub visible: bool,
@@ -109,8 +109,7 @@ unsafe fn caption_out(text: *const c_char, x: u16, y: i32, w: u16, pressed: bool
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawPushButton(pushButtonID: u16) {
+pub unsafe fn drawPushButton(pushButtonID: u16) {
     let Some(b) = pb(pushButtonID as usize) else { return };
     if !(*b).visible {
         return;
@@ -175,22 +174,19 @@ pub unsafe extern "C" fn drawPushButton(pushButtonID: u16) {
     caption_out(caption, x, text_y(y), w, pressed);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showPushButton(pushButtonID: u16) {
+pub unsafe fn showPushButton(pushButtonID: u16) {
     let Some(b) = pb(pushButtonID as usize) else { return };
     (*b).visible = true;
     drawPushButton(pushButtonID);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hidePushButton(pushButtonID: u16) {
+pub unsafe fn hidePushButton(pushButtonID: u16) {
     let Some(b) = pb(pushButtonID as usize) else { return };
     (*b).state = 0;
     (*b).visible = false;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn handlePushButtonsWhileMouseDown() {
+pub unsafe fn handlePushButtonsWhileMouseDown() {
     let id = mouse.lastUsedObjectID;
     let Some(b) = pb(id as usize) else { return };
     if !(*b).visible {
@@ -240,8 +236,7 @@ pub unsafe extern "C" fn handlePushButtonsWhileMouseDown() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn testPushButtonMouseDown() -> bool {
+pub unsafe fn testPushButtonMouseDown() -> bool {
     // if a system request is open, only test the first eight (reserved) push buttons
     let range = if ui.sysReqShown { 0..8 } else { 8..NUM_PUSHBUTTONS };
     for i in range {
@@ -269,8 +264,7 @@ pub unsafe extern "C" fn testPushButtonMouseDown() -> bool {
     false
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn testPushButtonMouseRelease(runCallback: bool) -> i16 {
+pub unsafe fn testPushButtonMouseRelease(runCallback: bool) -> i16 {
     if mouse.lastUsedObjectType != OBJECT_PUSHBUTTON || mouse.lastUsedObjectID == OBJECT_ID_NONE {
         return -1;
     }

@@ -6,8 +6,7 @@
 //! - 1 byte per pixel, an FT2 palette index (`PAL_TRANSPR` = transparent),
 //! - 32-bit RGB (the about-screen logo).
 //!
-//! `bmp` keeps its C name and layout (checked by `ft2_layout`); the buffers
-//! are malloc'd since C code reads them directly.
+//! The unpacked buffers in `bmp` are malloc'd.
 
 #![allow(non_snake_case, non_upper_case_globals, static_mut_refs)]
 
@@ -53,7 +52,6 @@ pub struct Bmp {
     pub ft2AboutLogo: *mut u32,
 }
 
-#[no_mangle]
 pub static mut bmp: Bmp = unsafe { std::mem::zeroed() };
 
 extern "C" {
@@ -232,8 +230,7 @@ unsafe fn load_bmp_to_4bit_pal(src: &[u8]) -> *mut u8 {
     decode_rle(src, &h, |i| pal[i as usize])
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn loadBMPs() -> bool {
+pub unsafe fn loadBMPs() -> bool {
     bmp = std::mem::zeroed();
 
     bmp.ft2AboutLogo = load_bmp_to_32bit(&ft2AboutLogoBMP);
@@ -276,8 +273,7 @@ pub unsafe extern "C" fn loadBMPs() -> bool {
     true
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn freeBMPs() {
+pub unsafe fn freeBMPs() {
     let free_ptr = |p: &mut *mut u8| {
         if !p.is_null() {
             free(*p as *mut c_void);

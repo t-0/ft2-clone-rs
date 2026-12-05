@@ -3,7 +3,7 @@
 //! (with preview), bass/treble, amplitude, normalization and a one-step
 //! undo.
 //!
-//! Differences from the C (see C_BUGS.md):
+//! Differences from the C:
 //! - the waveform buttons did nothing to stop at instrument 0 (the
 //!   placeholder that empty instruments play from) and wrote the waveform
 //!   into it; they now do nothing there, like the other effects.
@@ -139,8 +139,6 @@ extern "C" {
     fn free(p: *mut std::ffi::c_void);
     fn atoi(s: *const c_char) -> i32;
     fn SDL_Delay(ms: u32);
-
-    // not ported yet (ft2_sample_ed.c)
 }
 
 /// The one-step undo of the last effect.
@@ -249,8 +247,7 @@ unsafe fn range(s: *const Sample) -> Option<(i32, i32)> {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn clearSampleUndo() {
+pub unsafe fn clearSampleUndo() {
     sampleUndo.data = None;
     sampleUndo.filled = false;
     sampleUndo.keepSampleMark = false;
@@ -311,8 +308,7 @@ unsafe fn setupNewSample(length: u32) -> *mut Sample {
     s
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbSfxNormalization() {
+pub unsafe fn cbSfxNormalization() {
     normalization ^= true;
 }
 
@@ -325,16 +321,14 @@ unsafe fn drawSampleCycles() {
     textOut(x, 352, PAL_FORGRND, text.as_ptr() as *const c_char);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSfxCyclesUp() {
+pub unsafe fn pbSfxCyclesUp() {
     if smpCycles < 256 {
         smpCycles += 1;
         drawSampleCycles();
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSfxCyclesDown() {
+pub unsafe fn pbSfxCyclesDown() {
     if smpCycles > 1 {
         smpCycles -= 1;
         drawSampleCycles();
@@ -423,8 +417,7 @@ unsafe fn makeWaveform(headline: &CStr, minLength: i32, even: bool, generate: im
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSfxTriangle() {
+pub unsafe fn pbSfxTriangle() {
     let mut dPhase = 0.0f64;
     makeWaveform(c"Enter new waveform length (3..9999):", 3, false, |_, waveLength| {
         let dDelta = 4.0 / waveLength as f64;
@@ -442,8 +435,7 @@ pub unsafe extern "C" fn pbSfxTriangle() {
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSfxSaw() {
+pub unsafe fn pbSfxSaw() {
     let mut dPoint = 0.0f64;
     makeWaveform(c"Enter new waveform length (3..9999):", 3, false, |_, waveLength| {
         let dDelta = (i16::MAX as f64 * 2.0) / waveLength as f64;
@@ -455,16 +447,14 @@ pub unsafe extern "C" fn pbSfxSaw() {
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSfxSine() {
+pub unsafe fn pbSfxSine() {
     makeWaveform(c"Enter new waveform length (6..9999):", 6, false, |i, waveLength| {
         let dMul = (2.0 * std::f64::consts::PI) / waveLength as f64;
         (i16::MAX as f64 * (i as i32 as f64 * dMul).sin()).round() as i32 as i16
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSfxSquare() {
+pub unsafe fn pbSfxSquare() {
     let mut currValue = i16::MAX;
     let mut counter = 0u32;
     makeWaveform(c"Enter new waveform length (2..9999, even):", 2, true, |_, waveLength| {
@@ -480,8 +470,7 @@ pub unsafe extern "C" fn pbSfxSquare() {
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawFilterResonance() {
+pub unsafe fn drawFilterResonance() {
     let x = 172;
 
     fillRect(x, 352, 18, 12, PAL_DESKTOP);
@@ -494,16 +483,14 @@ pub unsafe extern "C" fn drawFilterResonance() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSfxResoUp() {
+pub unsafe fn pbSfxResoUp() {
     if filterResonance < RESONANCE_RANGE {
         filterResonance += 1;
         drawFilterResonance();
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSfxResoDown() {
+pub unsafe fn pbSfxResoDown() {
     if filterResonance > 0 {
         filterResonance -= 1;
         drawFilterResonance();
@@ -662,20 +649,17 @@ unsafe fn filterButton(filterType: u8) {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSfxLowPass() {
+pub unsafe fn pbSfxLowPass() {
     filterButton(FILTER_LOWPASS);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSfxHighPass() {
+pub unsafe fn pbSfxHighPass() {
     filterButton(FILTER_HIGHPASS);
 }
 
 /// The filter dialog's Preview button: plays the filtered sample (or marked
 /// range) for a second, then puts the original back.
-#[no_mangle]
-pub unsafe extern "C" fn sfxPreviewFilter(cutoff: u32) {
+pub unsafe fn sfxPreviewFilter(cutoff: u32) {
     let s = getCurSample();
     if s.is_null() || (*s).dataPtr.is_null() || (*s).length == 0 || !(1..=99999).contains(&cutoff) {
         return;
@@ -771,13 +755,11 @@ unsafe fn fixedFilter(highPass: bool, cutoff: f64) {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSfxSubBass() {
+pub unsafe fn pbSfxSubBass() {
     fixedFilter(true, 0.001);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSfxSubTreble() {
+pub unsafe fn pbSfxSubTreble() {
     fixedFilter(false, 0.33);
 }
 
@@ -866,18 +848,15 @@ unsafe fn addFiltered(treble: bool) {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSfxAddBass() {
+pub unsafe fn pbSfxAddBass() {
     addFiltered(false);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSfxAddTreble() {
+pub unsafe fn pbSfxAddTreble() {
     addFiltered(true);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSfxSetAmp() {
+pub unsafe fn pbSfxSetAmp() {
     let s = getCurSample();
     if s.is_null() || (*s).dataPtr.is_null() {
         return;
@@ -918,8 +897,7 @@ pub unsafe extern "C" fn pbSfxSetAmp() {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSfxUndo() {
+pub unsafe fn pbSfxUndo() {
     if !sampleUndo.filled || sampleUndo.undoInstr != editor.curInstr || sampleUndo.undoSmp != editor.curSmp {
         return;
     }
@@ -965,8 +943,7 @@ pub unsafe extern "C" fn pbSfxUndo() {
     sampleUndo.filled = false;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideSampleEffectsScreen() {
+pub unsafe fn hideSampleEffectsScreen() {
     ui.sampleEditorEffectsShown = false;
 
     hideCheckBox(CB_SAMPFX_NORMALIZATION);
@@ -988,8 +965,7 @@ pub unsafe extern "C" fn hideSampleEffectsScreen() {
     updateSampleEditor();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbEffects() {
+pub unsafe fn pbEffects() {
     for id in SAMPLE_EDITOR_BUTTONS {
         hidePushButton(id);
     }

@@ -5,7 +5,7 @@
 //! switcher's mouse handling, copy/exchange, and .xi saving and .xi/.pat
 //! loading (on threads).
 //!
-//! Differences from the C (see C_BUGS.md):
+//! Differences from the C:
 //! - an .xi with more than 16 samples: the C read the sample data of all of
 //!   them into `smp[0..numSamples]`, past the instrument (heap overflow);
 //!   only the first 16 are loaded now, and the "extra samples were
@@ -51,6 +51,7 @@ use crate::widgets::radiobuttons::{
 use crate::widgets::scrollbars::{hideScrollBar, scrollBarScrollLeft, scrollBarScrollRight, setScrollBarPos, showScrollBar};
 use crate::widgets::sysreqs::{okBox, okBoxThreadSafe};
 use crate::widgets::textboxes::updateTextBoxPointers;
+use crate::loaders::driver::loadSample;
 
 /// Widget IDs (ft2_pushbuttons.h, ft2_checkboxes.h, ft2_scrollbars.h, ft2_radiobuttons.h)
 pub mod ids {
@@ -105,10 +106,6 @@ extern "C" {
     fn fwrite(ptr: *const c_void, size: usize, n: usize, f: *mut c_void) -> usize;
     fn fseek(f: *mut c_void, offset: std::ffi::c_long, whence: i32) -> i32;
     fn fclose(f: *mut c_void) -> i32;
-
-    // not ported yet (ft2_sample_ed.c)
-    // ft2_loaders (Rust, C names)
-    fn loadSample(filenameU: *mut Unichar, smpNr: u8, instrFlag: bool) -> bool;
 }
 
 const SEEK_CUR: i32 = 1;
@@ -160,13 +157,8 @@ unsafe fn curInstr() -> Option<&'static mut Instr> {
     }
 }
 
-/// Starts `f` on its own thread (tests run it themselves).
+/// Starts `f` on its own thread.
 unsafe fn spawn(name: &str, f: unsafe fn()) -> bool {
-    #[cfg(test)]
-    if let Some(hook) = crate::ft2_sample_ed_features::TEST_SPAWN {
-        hook(f);
-        return true;
-    }
     std::thread::Builder::new().name(name.into()).spawn(move || unsafe { f() }).is_ok()
 }
 
@@ -190,8 +182,7 @@ fn clamp<T: PartialOrd>(x: T, low: T, high: T) -> T {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sanitizeInstrument(ins: *mut Instr) {
+pub unsafe fn sanitizeInstrument(ins: *mut Instr) {
     if ins.is_null() {
         return;
     }
@@ -307,8 +298,7 @@ unsafe fn copyInstrThread() {
 }
 
 /// dstInstr = srcInstr
-#[no_mangle]
-pub unsafe extern "C" fn copyInstr() {
+pub unsafe fn copyInstr() {
     if editor.curInstr == 0 || editor.srcInstr == editor.curInstr {
         return;
     }
@@ -320,8 +310,7 @@ pub unsafe extern "C" fn copyInstr() {
 }
 
 /// dstInstr <-> srcInstr
-#[no_mangle]
-pub unsafe extern "C" fn xchgInstr() {
+pub unsafe fn xchgInstr() {
     if editor.curInstr == 0 || editor.srcInstr == editor.curInstr {
         return;
     }
@@ -366,8 +355,7 @@ unsafe fn scrollIfInstr(id: u16, right: bool) {
 macro_rules! arrow_fns {
     ($($name:ident: $id:expr, $right:expr;)*) => {
         $(
-            #[no_mangle]
-            pub unsafe extern "C" fn $name() {
+            pub unsafe fn $name() {
                 scrollIfInstr($id, $right);
             }
         )*
@@ -397,8 +385,7 @@ arrow_fns! {
     vibSweepUp: SB_INST_VIBSWEEP, true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sbMidiChPos(pos: u32) {
+pub unsafe fn sbMidiChPos(pos: u32) {
     let Some(ins) = curInstr() else {
         setScrollBarPos(SB_INST_EXT_MIDI_CH, 0, DONT_TRIGGER_CALLBACK);
         return;
@@ -411,8 +398,7 @@ pub unsafe extern "C" fn sbMidiChPos(pos: u32) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sbMidiPrgPos(pos: u32) {
+pub unsafe fn sbMidiPrgPos(pos: u32) {
     let Some(ins) = curInstr() else {
         setScrollBarPos(SB_INST_EXT_MIDI_PRG, 0, DONT_TRIGGER_CALLBACK);
         return;
@@ -425,8 +411,7 @@ pub unsafe extern "C" fn sbMidiPrgPos(pos: u32) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sbMidiBendPos(pos: u32) {
+pub unsafe fn sbMidiBendPos(pos: u32) {
     let Some(ins) = curInstr() else {
         setScrollBarPos(SB_INST_EXT_MIDI_BEND, 0, DONT_TRIGGER_CALLBACK);
         return;
@@ -441,8 +426,7 @@ pub unsafe extern "C" fn sbMidiBendPos(pos: u32) {
 
 /* ------------------------------ updates -------------------------------- */
 
-#[no_mangle]
-pub unsafe extern "C" fn updateNewSample() {
+pub unsafe fn updateNewSample() {
     if ui.instrSwitcherShown {
         updateInstrumentSwitcher();
     }
@@ -458,8 +442,7 @@ pub unsafe extern "C" fn updateNewSample() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn updateNewInstrument() {
+pub unsafe fn updateNewInstrument() {
     updateTextBoxPointers();
 
     if ui.instrSwitcherShown {
@@ -531,8 +514,7 @@ unsafe fn drawPanning() {
     hexOutBg(505, 191, PAL_FORGRND, PAL_DESKTOP, curDispSample().panning as u32, 2);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawSampleC4Hz() {
+pub unsafe fn drawSampleC4Hz() {
     fillRect(472, 299, 56, 8, PAL_DESKTOP);
 
     let mut C4Hz = 0;
@@ -720,8 +702,7 @@ unsafe fn setOrStorePanEnvPreset(num: usize) {
 macro_rules! preset_fns {
     ($($name:ident: $f:ident, $num:expr;)*) => {
         $(
-            #[no_mangle]
-            pub unsafe extern "C" fn $name() {
+            pub unsafe fn $name() {
                 if curInstr().is_some() {
                     $f($num);
                 }
@@ -758,24 +739,21 @@ unsafe fn changeRelativeNote(f: impl FnOnce(&mut Sample) -> bool) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn relativeNoteOctUp() {
+pub unsafe fn relativeNoteOctUp() {
     changeRelativeNote(|s| {
         s.relativeNote = if s.relativeNote <= 71 - 12 { s.relativeNote + 12 } else { 71 };
         true
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn relativeNoteOctDown() {
+pub unsafe fn relativeNoteOctDown() {
     changeRelativeNote(|s| {
         s.relativeNote = if s.relativeNote >= -48 + 12 { s.relativeNote - 12 } else { -48 };
         true
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn relativeNoteUp() {
+pub unsafe fn relativeNoteUp() {
     changeRelativeNote(|s| {
         let ok = s.relativeNote < 71;
         if ok {
@@ -785,8 +763,7 @@ pub unsafe extern "C" fn relativeNoteUp() {
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn relativeNoteDown() {
+pub unsafe fn relativeNoteDown() {
     changeRelativeNote(|s| {
         let ok = s.relativeNote > -48;
         if ok {
@@ -965,8 +942,7 @@ unsafe fn envDel(e: Env, curPoint: u8, draw: [unsafe fn(); 3]) -> Option<u8> {
 const VOL_DRAW: [unsafe fn(); 3] = [drawVolEnvSus, drawVolEnvRepS, drawVolEnvRepE];
 const PAN_DRAW: [unsafe fn(); 3] = [drawPanEnvSus, drawPanEnvRepS, drawPanEnvRepE];
 
-#[no_mangle]
-pub unsafe extern "C" fn volEnvAdd() {
+pub unsafe fn volEnvAdd() {
     let Some(ins) = curInstr() else { return };
     if envAdd(volEnv(ins), editor.currVolEnvPoint, VOL_DRAW) {
         setUpdateVolEnv();
@@ -974,8 +950,7 @@ pub unsafe extern "C" fn volEnvAdd() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn volEnvDel() {
+pub unsafe fn volEnvDel() {
     let Some(ins) = curInstr() else { return };
     if let Some(p) = envDel(volEnv(ins), editor.currVolEnvPoint, VOL_DRAW) {
         editor.currVolEnvPoint = p;
@@ -984,8 +959,7 @@ pub unsafe extern "C" fn volEnvDel() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn panEnvAdd() {
+pub unsafe fn panEnvAdd() {
     let Some(ins) = curInstr() else { return };
     if envAdd(panEnv(ins), editor.currPanEnvPoint, PAN_DRAW) {
         setUpdatePanEnv();
@@ -993,8 +967,7 @@ pub unsafe extern "C" fn panEnvAdd() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn panEnvDel() {
+pub unsafe fn panEnvDel() {
     let Some(ins) = curInstr() else { return };
     if let Some(p) = envDel(panEnv(ins), editor.currPanEnvPoint, PAN_DRAW) {
         editor.currPanEnvPoint = p;
@@ -1018,70 +991,57 @@ unsafe fn envButton(vol: bool, change: impl FnOnce(&mut Instr) -> bool, draw: un
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn volEnvSusUp() {
+pub unsafe fn volEnvSusUp() {
     envButton(true, |i| (i.volEnvSustain as i32) < i.volEnvLength as i32 - 1 && { i.volEnvSustain += 1; true }, drawVolEnvSus);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn volEnvSusDown() {
+pub unsafe fn volEnvSusDown() {
     envButton(true, |i| i.volEnvSustain > 0 && { i.volEnvSustain -= 1; true }, drawVolEnvSus);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn volEnvRepSUp() {
+pub unsafe fn volEnvRepSUp() {
     envButton(true, |i| i.volEnvLoopStart < i.volEnvLoopEnd && { i.volEnvLoopStart += 1; true }, drawVolEnvRepS);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn volEnvRepSDown() {
+pub unsafe fn volEnvRepSDown() {
     envButton(true, |i| i.volEnvLoopStart > 0 && { i.volEnvLoopStart -= 1; true }, drawVolEnvRepS);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn volEnvRepEUp() {
+pub unsafe fn volEnvRepEUp() {
     envButton(true, |i| (i.volEnvLoopEnd as i32) < i.volEnvLength as i32 - 1 && { i.volEnvLoopEnd += 1; true }, drawVolEnvRepE);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn volEnvRepEDown() {
+pub unsafe fn volEnvRepEDown() {
     envButton(true, |i| i.volEnvLoopEnd > i.volEnvLoopStart && { i.volEnvLoopEnd -= 1; true }, drawVolEnvRepE);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn panEnvSusUp() {
+pub unsafe fn panEnvSusUp() {
     envButton(false, |i| (i.panEnvSustain as i32) < i.panEnvLength as i32 - 1 && { i.panEnvSustain += 1; true }, drawPanEnvSus);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn panEnvSusDown() {
+pub unsafe fn panEnvSusDown() {
     envButton(false, |i| i.panEnvSustain > 0 && { i.panEnvSustain -= 1; true }, drawPanEnvSus);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn panEnvRepSUp() {
+pub unsafe fn panEnvRepSUp() {
     envButton(false, |i| i.panEnvLoopStart < i.panEnvLoopEnd && { i.panEnvLoopStart += 1; true }, drawPanEnvRepS);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn panEnvRepSDown() {
+pub unsafe fn panEnvRepSDown() {
     envButton(false, |i| i.panEnvLoopStart > 0 && { i.panEnvLoopStart -= 1; true }, drawPanEnvRepS);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn panEnvRepEUp() {
+pub unsafe fn panEnvRepEUp() {
     envButton(false, |i| (i.panEnvLoopEnd as i32) < i.panEnvLength as i32 - 1 && { i.panEnvLoopEnd += 1; true }, drawPanEnvRepE);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn panEnvRepEDown() {
+pub unsafe fn panEnvRepEDown() {
     envButton(false, |i| i.panEnvLoopEnd > i.panEnvLoopStart && { i.panEnvLoopEnd -= 1; true }, drawPanEnvRepE);
 }
 
 /* --------------------------- settings bars ----------------------------- */
 
-#[no_mangle]
-pub unsafe extern "C" fn setVolumeScroll(pos: u32) {
+pub unsafe fn setVolumeScroll(pos: u32) {
     let Some(ins) = curInstr() else {
         let p = if editor.curInstr == 0 && editor.curSmp != 0 { 0x40 } else { 0x00 };
         setScrollBarPos(SB_INST_VOL, p, DONT_TRIGGER_CALLBACK);
@@ -1096,8 +1056,7 @@ pub unsafe extern "C" fn setVolumeScroll(pos: u32) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setPanningScroll(pos: u32) {
+pub unsafe fn setPanningScroll(pos: u32) {
     let Some(ins) = curInstr() else {
         setScrollBarPos(SB_INST_PAN, 0x80, DONT_TRIGGER_CALLBACK);
         return;
@@ -1111,8 +1070,7 @@ pub unsafe extern "C" fn setPanningScroll(pos: u32) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setFinetuneScroll(pos: u32) {
+pub unsafe fn setFinetuneScroll(pos: u32) {
     let Some(ins) = curInstr() else {
         setScrollBarPos(SB_INST_FTUNE, 128, DONT_TRIGGER_CALLBACK); // finetune 0
         return;
@@ -1128,8 +1086,7 @@ pub unsafe extern "C" fn setFinetuneScroll(pos: u32) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setFadeoutScroll(pos: u32) {
+pub unsafe fn setFadeoutScroll(pos: u32) {
     let ins = instr[editor.curInstr as usize];
     if ins.is_null() {
         setScrollBarPos(SB_INST_FADEOUT, 0x00, DONT_TRIGGER_CALLBACK);
@@ -1163,18 +1120,15 @@ unsafe fn setVibScroll(id: u16, pos: u32, field: impl FnOnce(&mut Instr) -> &mut
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setVibSpeedScroll(pos: u32) {
+pub unsafe fn setVibSpeedScroll(pos: u32) {
     setVibScroll(SB_INST_VIBSPEED, pos, |i| &mut i.autoVibRate, drawVibSpeed);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setVibDepthScroll(pos: u32) {
+pub unsafe fn setVibDepthScroll(pos: u32) {
     setVibScroll(SB_INST_VIBDEPTH, pos, |i| &mut i.autoVibDepth, drawVibDepth);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setVibSweepScroll(pos: u32) {
+pub unsafe fn setVibSweepScroll(pos: u32) {
     setVibScroll(SB_INST_VIBSWEEP, pos, |i| &mut i.autoVibSweep, drawVibSweep);
 }
 
@@ -1190,23 +1144,19 @@ unsafe fn setVibWave(t: u8, rb: u16) {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbVibWaveSine() {
+pub unsafe fn rbVibWaveSine() {
     setVibWave(0, RB_INST_WAVE_SINE);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbVibWaveSquare() {
+pub unsafe fn rbVibWaveSquare() {
     setVibWave(1, RB_INST_WAVE_SQUARE);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbVibWaveRampDown() {
+pub unsafe fn rbVibWaveRampDown() {
     setVibWave(2, RB_INST_WAVE_RAMP_DOWN);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbVibWaveRampUp() {
+pub unsafe fn rbVibWaveRampUp() {
     setVibWave(3, RB_INST_WAVE_RAMP_UP);
 }
 
@@ -1229,33 +1179,27 @@ unsafe fn envFlag(cb: u16, vol: bool, bit: u8) {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbVEnv() {
+pub unsafe fn cbVEnv() {
     envFlag(CB_INST_VENV, true, 1);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbVEnvSus() {
+pub unsafe fn cbVEnvSus() {
     envFlag(CB_INST_VENV_SUS, true, 2);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbVEnvLoop() {
+pub unsafe fn cbVEnvLoop() {
     envFlag(CB_INST_VENV_LOOP, true, 4);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbPEnv() {
+pub unsafe fn cbPEnv() {
     envFlag(CB_INST_PENV, false, 1);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbPEnvSus() {
+pub unsafe fn cbPEnvSus() {
     envFlag(CB_INST_PENV_SUS, false, 2);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbPEnvLoop() {
+pub unsafe fn cbPEnvLoop() {
     envFlag(CB_INST_PENV_LOOP, false, 4);
 }
 
@@ -1312,8 +1256,7 @@ unsafe fn drawPianoKey(i: usize, keyDown: bool) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn redrawPiano() {
+pub unsafe fn redrawPiano() {
     pianoKeyStatus = [false; 96];
     for i in 0..96 {
         drawPianoKey(i, false);
@@ -1321,8 +1264,7 @@ pub unsafe extern "C" fn redrawPiano() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn testPianoKeysMouseDown(mouseButtonDown: bool) -> bool {
+pub unsafe fn testPianoKeysMouseDown(mouseButtonDown: bool) -> bool {
     if !ui.instEditorShown {
         return false; // area not clicked
     }
@@ -1369,8 +1311,7 @@ pub unsafe extern "C" fn testPianoKeysMouseDown(mouseButtonDown: bool) -> bool {
     true
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawPiano(chSyncData: *mut ChSyncData) {
+pub unsafe fn drawPiano(chSyncData: *mut ChSyncData) {
     let mut newStatus = [false; 96];
 
     // find active notes
@@ -1643,8 +1584,7 @@ unsafe fn drawPanEnvCoords(tick: i16, val: i16) {
     tinyText(330, 285, format!("{val:02}"));
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn handleInstEditorRedrawing() {
+pub unsafe fn handleInstEditorRedrawing() {
     let ins = instr[editor.curInstr as usize];
 
     if read_volatile(addr_of!(updateVolEnv)) {
@@ -1679,8 +1619,7 @@ pub unsafe extern "C" fn handleInstEditorRedrawing() {
 const INST_SCROLLBARS: [u16; 7] =
     [SB_INST_VOL, SB_INST_PAN, SB_INST_FTUNE, SB_INST_FADEOUT, SB_INST_VIBSPEED, SB_INST_VIBDEPTH, SB_INST_VIBSWEEP];
 
-#[no_mangle]
-pub unsafe extern "C" fn hideInstEditor() {
+pub unsafe fn hideInstEditor() {
     ui.instEditorShown = false;
 
     for id in INST_SCROLLBARS {
@@ -1698,14 +1637,12 @@ pub unsafe extern "C" fn hideInstEditor() {
     hideRadioButtonGroup(RB_GROUP_INST_WAVEFORM);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn exitInstEditor() {
+pub unsafe fn exitInstEditor() {
     hideInstEditor();
     showPatternEditor();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn updateInstEditor() {
+pub unsafe fn updateInstEditor() {
     let ins = getCurDispInstr();
     let s = if instr[editor.curInstr as usize].is_null() { ins.smp[0] } else { ins.smp[editor.curSmp as usize] };
 
@@ -1793,8 +1730,7 @@ pub unsafe extern "C" fn updateInstEditor() {
     redrawPiano();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showInstEditor() {
+pub unsafe fn showInstEditor() {
     if ui.extendedPatternEditor {
         exitPatternEditorExtended();
     }
@@ -1870,8 +1806,7 @@ pub unsafe extern "C" fn showInstEditor() {
     redrawPiano();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn toggleInstEditor() {
+pub unsafe fn toggleInstEditor() {
     if ui.sampleEditorShown {
         hideSampleEditor();
     }
@@ -1984,18 +1919,15 @@ unsafe fn testEnvMouseDown(vol: bool, mouseButtonDown: bool) -> bool {
     true
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn testInstrVolEnvMouseDown(mouseButtonDown: bool) -> bool {
+pub unsafe fn testInstrVolEnvMouseDown(mouseButtonDown: bool) -> bool {
     testEnvMouseDown(true, mouseButtonDown)
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn testInstrPanEnvMouseDown(mouseButtonDown: bool) -> bool {
+pub unsafe fn testInstrPanEnvMouseDown(mouseButtonDown: bool) -> bool {
     testEnvMouseDown(false, mouseButtonDown)
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbInstMidiEnable() {
+pub unsafe fn cbInstMidiEnable() {
     let Some(ins) = curInstr() else {
         checkBoxes[CB_INST_EXT_MIDI as usize].checked = false;
         drawCheckBox(CB_INST_EXT_MIDI);
@@ -2006,8 +1938,7 @@ pub unsafe extern "C" fn cbInstMidiEnable() {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbInstMuteComputer() {
+pub unsafe fn cbInstMuteComputer() {
     let Some(ins) = curInstr() else {
         checkBoxes[CB_INST_EXT_MUTE as usize].checked = false;
         drawCheckBox(CB_INST_EXT_MUTE);
@@ -2018,8 +1949,7 @@ pub unsafe extern "C" fn cbInstMuteComputer() {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawInstEditorExt() {
+pub unsafe fn drawInstEditorExt() {
     let ins = instr[editor.curInstr as usize];
 
     drawFramework(0, 92, 291, 17, FRAMEWORK_TYPE1);
@@ -2070,8 +2000,7 @@ pub unsafe extern "C" fn drawInstEditorExt() {
     drawMIDIBend();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showInstEditorExt() {
+pub unsafe fn showInstEditorExt() {
     if ui.extendedPatternEditor {
         exitPatternEditorExtended();
     }
@@ -2084,8 +2013,7 @@ pub unsafe extern "C" fn showInstEditorExt() {
     drawInstEditorExt();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideInstEditorExt() {
+pub unsafe fn hideInstEditorExt() {
     hideScrollBar(SB_INST_EXT_MIDI_CH);
     hideScrollBar(SB_INST_EXT_MIDI_PRG);
     hideScrollBar(SB_INST_EXT_MIDI_BEND);
@@ -2100,8 +2028,7 @@ pub unsafe extern "C" fn hideInstEditorExt() {
     drawScopeFramework();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn toggleInstEditorExt() {
+pub unsafe fn toggleInstEditorExt() {
     if ui.instEditorExtShown {
         hideInstEditorExt();
     } else {
@@ -2245,8 +2172,7 @@ unsafe fn testInstrSwitcherExtended() -> bool {
     true
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn testInstrSwitcherMouseDown() -> bool {
+pub unsafe fn testInstrSwitcherMouseDown() -> bool {
     if !ui.instrSwitcherShown {
         return false;
     }
@@ -2422,8 +2348,7 @@ unsafe fn saveInstrThread() {
     setMouseBusy(false);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn saveInstr(filenameU: *mut Unichar, insNum: i16) {
+pub unsafe fn saveInstr(filenameU: *mut Unichar, insNum: i16) {
     if insNum == 0 {
         return;
     }
@@ -2818,8 +2743,7 @@ unsafe fn loadInstrThread() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn fileIsInstr(filenameU: *mut Unichar) -> bool {
+pub unsafe fn fileIsInstr(filenameU: *mut Unichar) -> bool {
     let f = ufopen(filenameU, "rb");
     if f.is_null() {
         return false;
@@ -2832,8 +2756,7 @@ pub unsafe extern "C" fn fileIsInstr(filenameU: *mut Unichar) -> bool {
     &header[..21] == b"Extended Instrument: " || &header[..22] == b"GF1PATCH110\0ID#000002\0"
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn loadInstr(filenameU: *mut Unichar) {
+pub unsafe fn loadInstr(filenameU: *mut Unichar) {
     if editor.curInstr == 0 {
         message(c"The zero-instrument cannot hold intrument data.");
         return;

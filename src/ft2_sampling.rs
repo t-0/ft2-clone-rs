@@ -60,61 +60,18 @@ extern "C" {
     fn SDL_OpenAudioDevice(device: *const c_char, iscapture: c_int, desired: *const SdlAudioSpec, obtained: *mut SdlAudioSpec, allowed_changes: c_int) -> u32;
     fn SDL_CloseAudioDevice(dev: u32);
     fn SDL_PauseAudioDevice(dev: u32, pause_on: c_int);
-
-    // not ported yet (ft2_sample_ed.c)
 }
-
-/// Tests: replaces SDL's capture device (open, close, pause).
-#[cfg(test)]
-pub(crate) struct TestCapture {
-    pub open: unsafe fn(*const c_char, *const SdlAudioSpec, *mut SdlAudioSpec) -> u32,
-    pub close: unsafe fn(u32),
-    pub pause: unsafe fn(u32, c_int),
-}
-
-#[cfg(test)]
-pub(crate) static mut TEST_CAPTURE: Option<TestCapture> = None;
 
 unsafe fn open_capture(device: *const c_char, want: *const SdlAudioSpec, have: *mut SdlAudioSpec) -> u32 {
-    #[cfg(test)]
-    if let Some(t) = &TEST_CAPTURE {
-        return (t.open)(device, want, have);
-    }
     SDL_OpenAudioDevice(device, 1, want, have, 0)
 }
 
 unsafe fn close_capture(dev: u32) {
-    #[cfg(test)]
-    if let Some(t) = &TEST_CAPTURE {
-        return (t.close)(dev);
-    }
     SDL_CloseAudioDevice(dev)
 }
 
 unsafe fn pause_capture(dev: u32, pause_on: c_int) {
-    #[cfg(test)]
-    if let Some(t) = &TEST_CAPTURE {
-        return (t.pause)(dev, pause_on);
-    }
     SDL_PauseAudioDevice(dev, pause_on)
-}
-
-/// Tests: the fakes for the original C (its SDL calls are renamed to these).
-#[cfg(test)]
-mod test_exports {
-    use super::*;
-    #[no_mangle]
-    unsafe extern "C" fn ft2_testOpenAudioDevice(device: *const c_char, _iscapture: c_int, want: *const SdlAudioSpec, have: *mut SdlAudioSpec, _allowed: c_int) -> u32 {
-        open_capture(device, want, have)
-    }
-    #[no_mangle]
-    unsafe extern "C" fn ft2_testCloseAudioDevice(dev: u32) {
-        close_capture(dev)
-    }
-    #[no_mangle]
-    unsafe extern "C" fn ft2_testPauseAudioDevice(dev: u32, pause_on: c_int) {
-        pause_capture(dev, pause_on)
-    }
 }
 
 macro_rules! vset {
@@ -218,8 +175,7 @@ unsafe extern "C" fn monoSamplingCallback(_userdata: *mut c_void, stream: *mut u
     currSampleLen = (*smpL).length;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn stopSampling() {
+pub unsafe fn stopSampling() {
     resumeAudio();
     mouseAnimOff();
 
@@ -328,8 +284,7 @@ unsafe fn message(text: &CStr) {
     okBox(0, c"System message".as_ptr(), text.as_ptr(), None);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn handleSamplingUpdates() {
+pub unsafe fn handleSamplingUpdates() {
     if vget!(outOfMemoryFlag) {
         vset!(outOfMemoryFlag, false);
         stopSampling();
@@ -370,8 +325,7 @@ unsafe fn set_name(s: *mut Sample, name: &CStr) {
     std::ptr::copy_nonoverlapping(b.as_ptr() as *const c_char, (*s).name.as_mut_ptr(), b.len());
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn startSampling() {
+pub unsafe fn startSampling() {
     if editor.samplingAudioFlag || editor.curInstr == 0 {
         return;
     }

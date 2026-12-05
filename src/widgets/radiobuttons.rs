@@ -22,7 +22,7 @@ pub struct RadioButton {
     pub y: u16,
     pub clickAreaWidth: u16,
     pub group: u16,
-    pub callbackFunc: Option<unsafe extern "C" fn()>,
+    pub callbackFunc: Option<unsafe fn()>,
     pub state: u8,
     pub visible: bool,
 }
@@ -37,8 +37,7 @@ unsafe fn hit(r: *mut RadioButton) -> bool {
     mouse_inside((*r).x, (*r).y, (*r).clickAreaWidth as i32, RADIOBUTTON_H as i32 + 1)
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawRadioButton(radioButtonID: u16) {
+pub unsafe fn drawRadioButton(radioButtonID: u16) {
     let Some(r) = rb(radioButtonID as usize) else { return };
     if !(*r).visible {
         return;
@@ -48,22 +47,19 @@ pub unsafe extern "C" fn drawRadioButton(radioButtonID: u16) {
     blitFast((*r).x, (*r).y, gfx, RADIOBUTTON_W, RADIOBUTTON_H);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showRadioButton(radioButtonID: u16) {
+pub unsafe fn showRadioButton(radioButtonID: u16) {
     let Some(r) = rb(radioButtonID as usize) else { return };
     (*r).visible = true;
     drawRadioButton(radioButtonID);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideRadioButton(radioButtonID: u16) {
+pub unsafe fn hideRadioButton(radioButtonID: u16) {
     let Some(r) = rb(radioButtonID as usize) else { return };
     (*r).state = 0;
     (*r).visible = false;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn checkRadioButton(radioButtonID: u16) {
+pub unsafe fn checkRadioButton(radioButtonID: u16) {
     let Some(r) = rb(radioButtonID as usize) else { return };
     let testGroup = (*r).group;
 
@@ -81,8 +77,7 @@ pub unsafe extern "C" fn checkRadioButton(radioButtonID: u16) {
     drawRadioButton(radioButtonID);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn uncheckRadioButtonGroup(radioButtonGroup: u16) {
+pub unsafe fn uncheckRadioButtonGroup(radioButtonGroup: u16) {
     for r in radioButtons.iter_mut() {
         if r.group == radioButtonGroup {
             r.state = RADIOBUTTON_UNCHECKED;
@@ -90,8 +85,7 @@ pub unsafe extern "C" fn uncheckRadioButtonGroup(radioButtonGroup: u16) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showRadioButtonGroup(radioButtonGroup: u16) {
+pub unsafe fn showRadioButtonGroup(radioButtonGroup: u16) {
     for i in 0..NUM_RADIOBUTTONS {
         if radioButtons[i].group == radioButtonGroup {
             showRadioButton(i as u16);
@@ -99,8 +93,7 @@ pub unsafe extern "C" fn showRadioButtonGroup(radioButtonGroup: u16) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideRadioButtonGroup(radioButtonGroup: u16) {
+pub unsafe fn hideRadioButtonGroup(radioButtonGroup: u16) {
     for i in 0..NUM_RADIOBUTTONS {
         if radioButtons[i].group == radioButtonGroup {
             hideRadioButton(i as u16);
@@ -108,8 +101,7 @@ pub unsafe extern "C" fn hideRadioButtonGroup(radioButtonGroup: u16) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn handleRadioButtonsWhileMouseDown() {
+pub unsafe fn handleRadioButtonsWhileMouseDown() {
     let id = mouse.lastUsedObjectID;
     let Some(r) = rb(id as usize) else { return };
     if !(*r).visible || (*r).state == RADIOBUTTON_CHECKED {
@@ -125,8 +117,7 @@ pub unsafe extern "C" fn handleRadioButtonsWhileMouseDown() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn testRadioButtonMouseDown() -> bool {
+pub unsafe fn testRadioButtonMouseDown() -> bool {
     if ui.sysReqShown {
         return false;
     }
@@ -144,8 +135,7 @@ pub unsafe extern "C" fn testRadioButtonMouseDown() -> bool {
     false
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn testRadioButtonMouseRelease() {
+pub unsafe fn testRadioButtonMouseRelease() {
     if mouse.lastUsedObjectType != OBJECT_RADIOBUTTON || mouse.lastUsedObjectID == OBJECT_ID_NONE {
         return;
     }

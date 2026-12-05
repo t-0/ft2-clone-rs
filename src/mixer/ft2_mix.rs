@@ -90,7 +90,7 @@ pub struct Voice {
     pub fTargetVolumeR: f32,
 }
 
-pub type MixFunc = unsafe extern "C" fn(v: *mut Voice, bufferPos: u32, numSamples: u32);
+pub type MixFunc = unsafe fn(v: *mut Voice, bufferPos: u32, numSamples: u32);
 
 /* ----------------------------------------------------------------------- */
 /*                              SAMPLE TYPES                               */
@@ -528,7 +528,7 @@ pub unsafe fn mix<S: Sample, I: Interpolator, const LOOP: u8, const RAMP: bool>(
     v.position = position;
 }
 
-unsafe extern "C" fn mix_entry<S: Sample, I: Interpolator, const LOOP: u8, const RAMP: bool>(
+unsafe fn mix_entry<S: Sample, I: Interpolator, const LOOP: u8, const RAMP: bool>(
     v: *mut Voice,
     buffer_pos: u32,
     num_samples: u32,
@@ -563,7 +563,6 @@ macro_rules! interpolators {
 
 /// `mixFuncTab[ramp][is16bit][interpolation][loopType]`, read by C as a flat
 /// `mixFunc[72]`.
-#[no_mangle]
 pub static mixFuncTab: [[[[MixFunc; 3]; NUM_INTERPOLATORS]; 2]; 2] = [
     [interpolators!(i8, false), interpolators!(i16, false)],
     [interpolators!(i8, true), interpolators!(i16, true)],

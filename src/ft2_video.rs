@@ -26,9 +26,12 @@ use crate::widgets::textboxes::{getTextCursorX, getTextCursorY, textBoxes, textI
 use crate::ft2_inst_ed::{drawPiano, handleInstEditorRedrawing};
 use crate::ft2_sample_ed::{handleSampleEditorExtRedrawing, handleSamplerRedrawing};
 use crate::widgets::sysreqs::showErrorMsg;
+use crate::ft2_about::renderAboutScreenFrame;
+use crate::ft2_diskop::getCurrSongFilename;
+use crate::ft2_nibbles::moveNibblesPlayers;
 
 // ---------------------------------------------------------------------------
-// C constants mirrored here (checked against the C in ft2_layout.rs)
+// constants from the C headers
 
 pub const PAL_LOOPPIN: u8 = 16;
 pub const PAL_TEXTMRK: u8 = 17;
@@ -153,7 +156,6 @@ pub struct Video {
     pub iconSurface: *mut c_void,
 }
 
-#[no_mangle]
 pub static mut video: Video = unsafe { std::mem::zeroed() };
 
 /// `sprite_t` (private here; the C header's copy is unused outside ft2_video.c)
@@ -229,13 +231,6 @@ extern "C" {
     fn SDL_UpdateTexture(texture: *mut c_void, rect: *const SdlRect, pixels: *const c_void, pitch: c_int) -> c_int;
     fn SDL_SetTextureBlendMode(texture: *mut c_void, mode: c_int) -> c_int;
     fn SDL_ShowCursor(toggle: c_int) -> c_int;
-
-
-
-    // not ported yet
-    fn getCurrSongFilename() -> *mut c_char;
-    fn renderAboutScreenFrame();
-    fn moveNibblesPlayers();
 }
 
 macro_rules! vread {
@@ -272,22 +267,19 @@ unsafe fn display_index() -> c_int {
 // ---------------------------------------------------------------------------
 // FPS counter
 
-#[no_mangle]
-pub unsafe extern "C" fn resetFPSCounter() {
+pub unsafe fn resetFPSCounter() {
     videoFrameCounter = 0;
     runningFrameDuration = 0;
     avgFramesReady = false;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn beginFPSCounter() {
+pub unsafe fn beginFPSCounter() {
     if video.showFPSCounter {
         frameStartTime = SDL_GetPerformanceCounter();
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn endFPSCounter() {
+pub unsafe fn endFPSCounter() {
     if video.showFPSCounter && frameStartTime > 0 {
         runningFrameDuration = runningFrameDuration.wrapping_add(SDL_GetPerformanceCounter().wrapping_sub(frameStartTime));
     }
@@ -410,12 +402,7 @@ pub(crate) unsafe fn drawFPSCounter() {
 // ---------------------------------------------------------------------------
 // frame output
 
-/// Tests: called at the end of every flipFrame() (drives modal loops frame by frame).
-#[cfg(test)]
-pub(crate) static mut FLIP_HOOK: Option<unsafe fn()> = None;
-
-#[no_mangle]
-pub unsafe extern "C" fn flipFrame() {
+pub unsafe fn flipFrame() {
     let windowFlags = SDL_GetWindowFlags(video.window);
     let minimized = windowFlags & SDL_WINDOW_MINIMIZED != 0;
 
@@ -458,11 +445,6 @@ pub unsafe extern "C" fn flipFrame() {
     }
 
     editor.framesPassed = editor.framesPassed.wrapping_add(1);
-
-    #[cfg(test)]
-    if let Some(hook) = FLIP_HOOK {
-        hook();
-    }
 
     // Reset the audio/video sync timestamp every half an hour, to prevent sync
     // drifting after hours of playing a song without a song stop in-between.
@@ -528,8 +510,7 @@ unsafe fn updateRenderSizeVars() {
     createMouseCursors();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn enterFullscreen() {
+pub unsafe fn enterFullscreen() {
     SDL_SetWindowFullscreen(video.window, SDL_WINDOW_FULLSCREEN_DESKTOP);
     SDL_Delay(15); // fixes possible issues
 
@@ -538,8 +519,7 @@ pub unsafe extern "C" fn enterFullscreen() {
     setMousePosToCenter();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn leaveFullscreen() {
+pub unsafe fn leaveFullscreen() {
     SDL_SetWindowFullscreen(video.window, 0);
     SDL_Delay(15); // fixes possible issues
 
@@ -556,8 +536,7 @@ pub unsafe extern "C" fn leaveFullscreen() {
     SDL_SetWindowPosition(video.window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn toggleFullscreen() {
+pub unsafe fn toggleFullscreen() {
     video.fullscreen = !video.fullscreen;
     if video.fullscreen {
         enterFullscreen();
@@ -566,8 +545,7 @@ pub unsafe extern "C" fn toggleFullscreen() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setWindowSizeFromConfig(updateRenderer: bool) {
+pub unsafe fn setWindowSizeFromConfig(updateRenderer: bool) {
     const MAX_UPSCALE_FACTOR: u8 = 16; // 10112x6400 - ought to be good enough for many years to come
 
     let oldUpscaleFactor = video.windowModeUpscaleFactor;
@@ -629,8 +607,7 @@ fn window_title(songName: Option<&[u8]>, modified: bool, version: &[u8]) -> Vec<
     t
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn updateWindowTitle(forceUpdate: bool) {
+pub unsafe fn updateWindowTitle(forceUpdate: bool) {
     if !forceUpdate && songIsModified == song.isModified {
         return; // window title is already set to the same
     }
@@ -647,8 +624,7 @@ pub unsafe extern "C" fn updateWindowTitle(forceUpdate: bool) {
 // ---------------------------------------------------------------------------
 // setup and teardown
 
-#[no_mangle]
-pub unsafe extern "C" fn recreateTexture() -> bool {
+pub unsafe fn recreateTexture() -> bool {
     if !video.texture.is_null() {
         SDL_DestroyTexture(video.texture);
         video.texture = std::ptr::null_mut();
@@ -678,8 +654,7 @@ pub unsafe extern "C" fn recreateTexture() -> bool {
     true
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setupWindow() -> bool {
+pub unsafe fn setupWindow() -> bool {
     video.vsync60HzPresent = false;
 
     #[allow(unused_mut)]
@@ -728,8 +703,7 @@ pub unsafe extern "C" fn setupWindow() -> bool {
     true
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setupRenderer() -> bool {
+pub unsafe fn setupRenderer() -> bool {
     let mut rendererFlags = 0;
     if video.vsync60HzPresent {
         rendererFlags |= SDL_RENDERER_PRESENTVSYNC;
@@ -795,8 +769,7 @@ extern "C" {
     fn libc_free(p: *mut c_void);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn closeVideo() {
+pub unsafe fn closeVideo() {
     if !video.texture.is_null() {
         SDL_DestroyTexture(video.texture);
         video.texture = std::ptr::null_mut();
@@ -822,8 +795,7 @@ unsafe fn sprite(i: i32) -> Option<&'static mut Sprite> {
     sprites.get_mut(usize::try_from(i).ok()?)
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setupSprites() -> bool {
+pub unsafe fn setupSprites() -> bool {
     for s in sprites.iter_mut() {
         *s = SPRITE_INIT;
         s.x = i16::MAX;
@@ -857,46 +829,39 @@ unsafe fn loop_pin(n: usize) -> *const u8 {
     bmp.loopPins.wrapping_add(n * (154 * 16))
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn changeSpriteData(sprite_: i32, data: *const u8) {
+pub unsafe fn changeSpriteData(sprite_: i32, data: *const u8) {
     if let Some(s) = sprite(sprite_) {
         s.data = data;
         s.refresh.fill(0);
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn freeSprites() {
+pub unsafe fn freeSprites() {
     for s in sprites.iter_mut() {
         s.refresh = Vec::new();
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setLeftLoopPinState(clicked: bool) {
+pub unsafe fn setLeftLoopPinState(clicked: bool) {
     changeSpriteData(SPRITE_LEFT_LOOP_PIN, loop_pin(if clicked { 1 } else { 0 }));
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setRightLoopPinState(clicked: bool) {
+pub unsafe fn setRightLoopPinState(clicked: bool) {
     changeSpriteData(SPRITE_RIGHT_LOOP_PIN, loop_pin(if clicked { 3 } else { 2 }));
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn getSpritePosX(sprite_: i32) -> i32 {
+pub unsafe fn getSpritePosX(sprite_: i32) -> i32 {
     sprite(sprite_).map_or(0, |s| s.x as i32)
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setSpritePos(sprite_: i32, x: i32, y: i32) {
+pub unsafe fn setSpritePos(sprite_: i32, x: i32, y: i32) {
     if let Some(s) = sprite(sprite_) {
         s.newX = x as i16;
         s.newY = y as i16;
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideSprite(sprite_: i32) {
+pub unsafe fn hideSprite(sprite_: i32) {
     if let Some(s) = sprite(sprite_) {
         s.newX = SCREEN_W as i16;
     }
@@ -906,8 +871,7 @@ unsafe fn frame_buffer() -> Option<&'static mut [u32]> {
     (!video.frameBuffer.is_null()).then(|| std::slice::from_raw_parts_mut(video.frameBuffer, SCREEN_W * SCREEN_H))
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn eraseSprites() {
+pub unsafe fn eraseSprites() {
     let Some(fb) = frame_buffer() else { return };
 
     // erasing must be done in reverse order
@@ -1024,8 +988,7 @@ unsafe fn draw_sprite(fb: &mut [u32], s: &mut Sprite, kind: SpriteKind, clip_y: 
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn renderSprites() {
+pub unsafe fn renderSprites() {
     let Some(fb) = frame_buffer() else { return };
 
     for (i, s) in sprites.iter_mut().enumerate() {
@@ -1054,8 +1017,7 @@ pub unsafe extern "C" fn renderSprites() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn renderLoopPins() {
+pub unsafe fn renderLoopPins() {
     let Some(fb) = frame_buffer() else { return };
 
     for (i, kind) in [(SPRITE_LEFT_LOOP_PIN, SpriteKind::Normal), (SPRITE_RIGHT_LOOP_PIN, SpriteKind::RightLoopPin)] {
@@ -1071,8 +1033,7 @@ pub unsafe extern "C" fn renderLoopPins() {
 // ---------------------------------------------------------------------------
 // per-frame redrawing
 
-#[no_mangle]
-pub unsafe extern "C" fn handleRedrawing() {
+pub unsafe fn handleRedrawing() {
     if !ui.configScreenShown && !ui.helpScreenShown {
         if ui.aboutScreenShown {
             renderAboutScreenFrame();

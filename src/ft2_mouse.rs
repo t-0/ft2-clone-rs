@@ -33,6 +33,8 @@ use crate::widgets::radiobuttons::{handleRadioButtonsWhileMouseDown, testRadioBu
 use crate::widgets::scrollbars::{handleScrollBarsWhileMouseDown, testScrollBarMouseDown, testScrollBarMouseRelease};
 use crate::ft2_inst_ed::{testInstrPanEnvMouseDown, testInstrSwitcherMouseDown, testInstrVolEnvMouseDown, testPianoKeysMouseDown};
 use crate::ft2_sample_ed::{fixSample, handleSampleDataMouseDown, mouseZoomSampleDataIn, mouseZoomSampleDataOut, scrollSampleDataLeft, scrollSampleDataRight, testSmpEdMouseUp, writeSample};
+use crate::ft2_diskop::{pbDiskOpListDown, pbDiskOpListUp, testDiskOpMouseDown, testDiskOpMouseRelease};
+use crate::ft2_help::{helpScrollDown, helpScrollUp};
 
 /// `MOUSE_CURSOR_W`, `MOUSE_CURSOR_H` (ft2_mouse.h)
 pub const MOUSE_CURSOR_W: u16 = 26;
@@ -116,10 +118,9 @@ pub struct Mouse {
     pub buttonState: u32,
 }
 
-#[no_mangle]
 pub static mut mouse: Mouse = unsafe { std::mem::zeroed() };
 
-/// The start of `SDL_Surface` (the fields used here; offsets checked in ft2_layout.rs)
+/// The start of `SDL_Surface` (the fields used here)
 #[repr(C)]
 pub struct SdlSurfaceHead {
     pub flags: u32,
@@ -156,16 +157,6 @@ extern "C" {
     fn SDL_GetMouseState(x: *mut c_int, y: *mut c_int) -> u32;
     fn SDL_GetGlobalMouseState(x: *mut c_int, y: *mut c_int) -> u32;
     fn SDL_GetWindowPosition(window: *mut c_void, x: *mut c_int, y: *mut c_int);
-
-    // ft2_mouse_shim.c / ft2_video_shim.c (config, keyboard and GUI enum values)
-
-    // not ported yet
-    fn helpScrollUp();
-    fn helpScrollDown();
-    fn pbDiskOpListUp();
-    fn pbDiskOpListDown();
-    fn testDiskOpMouseDown(mouseHeldDown: bool) -> bool;
-    fn testDiskOpMouseRelease();
 }
 
 macro_rules! vread {
@@ -190,8 +181,7 @@ unsafe fn hardware_mouse() -> bool {
 /// M E G A K L U D G E (from the C): the mouse cursor can sometimes change back
 /// to the OS stock one (or show both) on Macs with a notch in fullscreen mode.
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-#[no_mangle]
-pub unsafe extern "C" fn armMacGhostMouseCursorFix() {
+pub unsafe fn armMacGhostMouseCursorFix() {
     if video.fullscreen {
         SDL_SetCursor(std::ptr::null_mut()); // forces redraw
     }
@@ -219,8 +209,7 @@ unsafe fn set_mode_cursor() {
     };
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn freeMouseCursors() {
+pub unsafe fn freeMouseCursors() {
     SDL_SetCursor(SDL_GetDefaultCursor());
     for c in cursors.iter_mut() {
         if !c.is_null() {
@@ -269,8 +258,7 @@ fn upscale_cursor(src: &[u8], dst: &mut [u32], w: usize, scale: usize, colorkey:
 }
 
 /// Creates the OS cursors, scaled for the current render size.
-#[no_mangle]
-pub unsafe extern "C" fn createMouseCursors() -> bool {
+pub unsafe fn createMouseCursors() -> bool {
     freeMouseCursors();
 
     let shape = match config.mouseType {
@@ -337,8 +325,7 @@ pub unsafe extern "C" fn createMouseCursors() -> bool {
 // ---------------------------------------------------------------------------
 // pointer shape and busy animation
 
-#[no_mangle]
-pub unsafe extern "C" fn setMousePosToCenter() {
+pub unsafe fn setMousePosToCenter() {
     if video.fullscreen {
         mouse.setPosX = video.displayW >> 1;
         mouse.setPosY = video.displayH >> 1;
@@ -349,8 +336,7 @@ pub unsafe extern "C" fn setMousePosToCenter() {
     vwrite!(mouse.setPosFlag, true);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn animateBusyMouse() {
+pub unsafe fn animateBusyMouse() {
     if config.mouseAnimType == MOUSE_BUSY_SHAPE_CLOCK {
         if hardware_mouse() {
             setSystemCursor(cursors[4]);
@@ -388,8 +374,7 @@ pub unsafe extern "C" fn animateBusyMouse() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setMouseShape(shape: i16) {
+pub unsafe fn setMouseShape(shape: i16) {
     let gfxPtr = if vread!(editor.busy) {
         // The C swaps the frame counts here (clock % 22, hourglass % 5); kept.
         // Only the first busy frame can differ, until animateBusyMouse() runs.
@@ -469,8 +454,7 @@ pub(crate) unsafe fn changeCursorIfOverTextBoxes() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setMouseMode(mode: u8) {
+pub unsafe fn setMouseMode(mode: u8) {
     let offs = match mode as i8 {
         MOUSE_MODE_NORMAL => 0,
         MOUSE_MODE_DELETE => 4,
@@ -482,15 +466,13 @@ pub unsafe extern "C" fn setMouseMode(mode: u8) {
     setMouseShape(config.mouseType);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn resetMouseBusyAnimation() {
+pub unsafe fn resetMouseBusyAnimation() {
     mouseBusyGfxBackwards = false;
     mouseBusyGfxFrame = 0;
 }
 
 /// Can be called from other threads.
-#[no_mangle]
-pub unsafe extern "C" fn setMouseBusy(busy: bool) {
+pub unsafe fn setMouseBusy(busy: bool) {
     if busy {
         vwrite!(ui.setMouseIdle, false);
         vwrite!(ui.setMouseBusy, true);
@@ -500,16 +482,14 @@ pub unsafe extern "C" fn setMouseBusy(busy: bool) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn mouseAnimOn() {
+pub unsafe fn mouseAnimOn() {
     vwrite!(ui.setMouseBusy, false);
     vwrite!(ui.setMouseIdle, false);
     vwrite!(editor.busy, true);
     setMouseShape(config.mouseAnimType);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn mouseAnimOff() {
+pub unsafe fn mouseAnimOff() {
     vwrite!(ui.setMouseBusy, false);
     vwrite!(ui.setMouseIdle, false);
     vwrite!(editor.busy, false);
@@ -542,7 +522,7 @@ unsafe fn mouseWheelIncRow() {
 }
 
 /// `up ? a() : b()`
-unsafe fn either(up: bool, a: unsafe extern "C" fn(), b: unsafe extern "C" fn()) {
+unsafe fn either(up: bool, a: unsafe fn(), b: unsafe fn()) {
     if up {
         a()
     } else {
@@ -550,8 +530,7 @@ unsafe fn either(up: bool, a: unsafe extern "C" fn(), b: unsafe extern "C" fn())
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn mouseWheelHandler(directionUp: bool) {
+pub unsafe fn mouseWheelHandler(directionUp: bool) {
     if ui.sysReqShown || editor.editTextFlag {
         return;
     }
@@ -654,8 +633,7 @@ unsafe fn testPatternDataMouseDown() -> bool {
     false
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn mouseButtonUpHandler(mouseButton: u8) {
+pub unsafe fn mouseButtonUpHandler(mouseButton: u8) {
     if mouseButton == SDL_BUTTON_LEFT {
         mouse.leftButtonPressed = false;
         mouse.leftButtonReleased = true;
@@ -723,8 +701,7 @@ pub unsafe extern "C" fn mouseButtonUpHandler(mouseButton: u8) {
     mouse.lastUsedObjectType = OBJECT_NONE;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn mouseButtonDownHandler(mouseButton: u8) {
+pub unsafe fn mouseButtonDownHandler(mouseButton: u8) {
     // already holding one button and clicking the other: no mouse down handling
     let other_held = (mouseButton == SDL_BUTTON_RIGHT && mouse.leftButtonPressed)
         || (mouseButton == SDL_BUTTON_LEFT && mouse.rightButtonPressed);
@@ -822,8 +799,7 @@ unsafe fn sendMouseButtonUpEvent(button: u8) {
     SDL_PushEvent(event.as_mut_ptr());
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn handleLastGUIObjectDown() {
+pub unsafe fn handleLastGUIObjectDown() {
     if mouse.lastUsedObjectType == OBJECT_NONE {
         return;
     }
@@ -879,8 +855,7 @@ pub unsafe extern "C" fn handleLastGUIObjectDown() {
 // ---------------------------------------------------------------------------
 // position
 
-#[no_mangle]
-pub unsafe extern "C" fn updateMouseScaling() {
+pub unsafe fn updateMouseScaling() {
     if video.renderW > 0 {
         video.dMouseXMul = SCREEN_W as f64 / video.renderW as f64;
     }
@@ -889,8 +864,7 @@ pub unsafe extern "C" fn updateMouseScaling() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn readMouseXY() {
+pub unsafe fn readMouseXY() {
     if vread!(mouse.setPosFlag) {
         if !video.windowHidden {
             SDL_WarpMouseInWindow(video.window, mouse.setPosX, mouse.setPosY);

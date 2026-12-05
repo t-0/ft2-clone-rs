@@ -19,8 +19,7 @@ const WAV_FORMAT_EXTENSIBLE: u16 = 65534;
 const UNSUPPORTED_OR_INVALID: &str = "Error loading sample: The sample is not supported or is invalid!";
 const IO_ERROR: &str = "General I/O error during loading! Is the file in use?";
 
-#[no_mangle]
-pub unsafe extern "C" fn loadWAV(f: *mut File, filesize: u32) -> bool {
+pub unsafe fn loadWAV(f: *mut File, filesize: u32) -> bool {
     let s = addr_of_mut!(tmpSmp);
 
     if filesize < 12 {
@@ -309,11 +308,6 @@ pub unsafe extern "C" fn loadWAV(f: *mut File, filesize: u32) -> bool {
         f64_to_s16((*s).dataPtr, sampleLength);
 
         (*s).flags |= SAMPLE_16BIT;
-    } else {
-        #[cfg(test)]
-        {
-            SMP_DATA_UNINIT = true;
-        }
     }
     // (64-bit integer PCM passes the checks above but isn't handled: like the C, the
     // sample data is then allocated by reallocateSmpData() below and left uninitialized)

@@ -40,7 +40,6 @@ pub struct Midi {
     pub initMidiThread: *mut c_void, // SDL_Thread *
 }
 
-#[no_mangle]
 pub static mut midi: Midi = unsafe { std::mem::zeroed() };
 
 static midiDeviceOpened: AtomicBool = AtomicBool::new(false);
@@ -51,21 +50,7 @@ extern "C" {
     fn strdup(s: *const c_char) -> *mut c_char;
     fn fgets(s: *mut c_char, n: c_int, f: *mut c_void) -> *mut c_char;
     fn fputs(s: *const c_char, f: *mut c_void) -> c_int;
-
-    // not ported yet
 }
-
-/// Tests: a fake MIDI backend (device names, `None` = a device whose name
-/// can't be read; whether it's initialized; a log of the calls).
-#[cfg(test)]
-pub(crate) struct TestMidi {
-    pub devices: Vec<Option<std::ffi::CString>>,
-    pub is_init: bool,
-    pub log: Vec<String>,
-}
-
-#[cfg(test)]
-pub(crate) static mut TEST_MIDI: Option<TestMidi> = None;
 
 /// The backend calls, replaceable in tests.
 mod backend {
@@ -73,10 +58,6 @@ mod backend {
 
     macro_rules! fake {
         (|$t:ident| $e:expr) => {
-            #[cfg(test)]
-            if let Some($t) = unsafe { (*addr_of_mut!(TEST_MIDI)).as_mut() } {
-                return $e;
-            }
         };
     }
 
@@ -121,40 +102,6 @@ mod backend {
     pub fn close() {
         fake!(|t| t.log.push("close".into()));
         ft2rs_midi_in_close()
-    }
-}
-
-/// Tests: the fake backend for the original C (its calls are renamed to these).
-#[cfg(test)]
-mod test_exports {
-    use super::*;
-    #[no_mangle]
-    extern "C" fn ft2_test_midi_in_init() -> bool {
-        backend::init()
-    }
-    #[no_mangle]
-    extern "C" fn ft2_test_midi_in_free() {
-        backend::free()
-    }
-    #[no_mangle]
-    extern "C" fn ft2_test_midi_in_is_init() -> bool {
-        backend::is_init()
-    }
-    #[no_mangle]
-    extern "C" fn ft2_test_midi_in_port_count() -> u32 {
-        backend::port_count()
-    }
-    #[no_mangle]
-    extern "C" fn ft2_test_midi_in_port_name(port: u32) -> *mut c_char {
-        backend::port_name(port)
-    }
-    #[no_mangle]
-    extern "C" fn ft2_test_midi_in_open(port: u32, callback: MidiCallback) -> bool {
-        backend::open(port, callback)
-    }
-    #[no_mangle]
-    extern "C" fn ft2_test_midi_in_close() {
-        backend::close()
     }
 }
 
@@ -243,7 +190,7 @@ unsafe fn midiInPitchBendChange(data1: u8, data2: u8) {
     }
 }
 
-pub(crate) extern "C" fn midiInCallback(message: *const u8, messageSize: usize) {
+pub(crate) fn midiInCallback(message: *const u8, messageSize: usize) {
     unsafe {
         if !read_volatile(addr_of!(midi.enable)) || messageSize < 2 {
             return;
@@ -271,26 +218,22 @@ pub(crate) extern "C" fn midiInCallback(message: *const u8, messageSize: usize) 
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn closeMidiInDevice() {
+pub unsafe fn closeMidiInDevice() {
     if midiDeviceOpened.load(Ordering::SeqCst) {
         backend::close();
         midiDeviceOpened.store(false, Ordering::SeqCst);
     }
 }
 
-#[no_mangle]
-pub extern "C" fn freeMidiIn() {
+pub fn freeMidiIn() {
     backend::free();
 }
 
-#[no_mangle]
-pub extern "C" fn initMidiIn() -> bool {
+pub fn initMidiIn() -> bool {
     backend::init()
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn openMidiInDevice(deviceID: u32) -> bool {
+pub unsafe fn openMidiInDevice(deviceID: u32) -> bool {
     if midiDeviceOpened.load(Ordering::SeqCst) || !midi_is_init() || midi.numInputDevices == 0 {
         return false;
     }
@@ -309,8 +252,7 @@ unsafe fn edit_row() -> *mut Note {
     pattern[editor.editPattern as usize].add(editor.row as usize * MAX_CHANNELS)
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn recordMIDIEffect(efx: u8, efxData: u8) {
+pub unsafe fn recordMIDIEffect(efx: u8, efxData: u8) {
     // only handle this in record mode
     if !read_volatile(addr_of!(midi.enable)) || (playMode != PLAYMODE_RECSONG && playMode != PLAYMODE_RECPATT) {
         return;
@@ -347,8 +289,7 @@ pub unsafe extern "C" fn recordMIDIEffect(efx: u8, efxData: u8) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn saveMidiInputDeviceToConfig() -> bool {
+pub unsafe fn saveMidiInputDeviceToConfig() -> bool {
     if !read_volatile(addr_of!(midi.initThreadDone)) || !midi_is_init() || !midiDeviceOpened.load(Ordering::SeqCst) {
         return false;
     }
@@ -408,8 +349,7 @@ unsafe fn device_from_config(numDevices: u32) -> Option<(u32, *mut c_char)> {
     None
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setMidiInputDeviceFromConfig() -> bool {
+pub unsafe fn setMidiInputDeviceFromConfig() -> bool {
     let found = if !midi_is_init() || editor.midiConfigFileLocationU.is_null() {
         None
     } else {
@@ -441,8 +381,7 @@ pub unsafe extern "C" fn setMidiInputDeviceFromConfig() -> bool {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn freeMidiInputDeviceList() {
+pub unsafe fn freeMidiInputDeviceList() {
     for name in midi.inputDeviceNames.iter_mut() {
         if !name.is_null() {
             free(*name as *mut c_void);
@@ -452,8 +391,7 @@ pub unsafe extern "C" fn freeMidiInputDeviceList() {
     midi.numInputDevices = 0;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rescanMidiInputDevices() {
+pub unsafe fn rescanMidiInputDevices() {
     freeMidiInputDeviceList();
 
     midi.numInputDevices = getNumMidiInDevices().min(MAX_MIDI_DEVICES as u32);
@@ -476,8 +414,7 @@ pub unsafe extern "C" fn rescanMidiInputDevices() {
     setScrollBarPos(SB_MIDI_INPUT_SCROLL, 0, DONT_TRIGGER_CALLBACK);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawMidiInputList() {
+pub unsafe fn drawMidiInputList() {
     clearRect(114, 4, 365, 165);
 
     if !read_volatile(addr_of!(midi.initThreadDone)) || !midi_is_init() || midi.numInputDevices == 0 {
@@ -511,25 +448,21 @@ pub unsafe extern "C" fn drawMidiInputList() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn scrollMidiInputDevListUp() {
+pub unsafe fn scrollMidiInputDevListUp() {
     scrollBarScrollUp(SB_MIDI_INPUT_SCROLL, 1);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn scrollMidiInputDevListDown() {
+pub unsafe fn scrollMidiInputDevListDown() {
     scrollBarScrollDown(SB_MIDI_INPUT_SCROLL, 1);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sbMidiInputSetPos(_pos: u32) {
+pub unsafe fn sbMidiInputSetPos(_pos: u32) {
     if ui.configScreenShown && editor.currConfigScreen == CONFIG_SCREEN_MIDI_INPUT {
         drawMidiInputList();
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn testMidiInputDeviceListMouseDown() -> bool {
+pub unsafe fn testMidiInputDeviceListMouseDown() -> bool {
     if !ui.configScreenShown || editor.currConfigScreen != CONFIG_SCREEN_MIDI_INPUT {
         return false;
     }
@@ -574,8 +507,7 @@ pub unsafe extern "C" fn testMidiInputDeviceListMouseDown() -> bool {
 }
 
 /// The MIDI init thread (SDL thread function).
-#[no_mangle]
-pub unsafe extern "C" fn initMidiFunc(_ptr: *mut c_void) -> c_int {
+pub unsafe fn initMidiFunc(_ptr: *mut c_void) -> c_int {
     initMidiIn();
     setMidiInputDeviceFromConfig();
     openMidiInDevice(midi.inputDevice);

@@ -162,8 +162,7 @@ fn utf8_to_cp850_bytes(b: &[u8], remove_illegal: bool) -> Vec<u8> {
 
 /// # Safety
 /// `src` must be NULL or a valid NUL-terminated string.
-#[no_mangle]
-pub unsafe extern "C" fn cp850ToUtf8(src: *const c_char) -> *mut c_char {
+pub unsafe fn cp850ToUtf8(src: *const c_char) -> *mut c_char {
     match c_bytes(src) {
         Some(b) => to_malloc(cp850_to_string(b).as_bytes()) as *mut c_char,
         None => std::ptr::null_mut(),
@@ -172,8 +171,7 @@ pub unsafe extern "C" fn cp850ToUtf8(src: *const c_char) -> *mut c_char {
 
 /// # Safety
 /// `src` must be NULL or a valid NUL-terminated string.
-#[no_mangle]
-pub unsafe extern "C" fn utf8ToCp850(src: *const c_char, removeIllegalChars: bool) -> *mut c_char {
+pub unsafe fn utf8ToCp850(src: *const c_char, removeIllegalChars: bool) -> *mut c_char {
     match c_bytes(src) {
         Some(b) => to_malloc(&utf8_to_cp850_bytes(b, removeIllegalChars)) as *mut c_char,
         None => std::ptr::null_mut(),
@@ -181,14 +179,18 @@ pub unsafe extern "C" fn utf8ToCp850(src: *const c_char, removeIllegalChars: boo
 }
 
 /// `UNICHAR` is `wchar_t` (UTF-16) on Windows.
+// `Unichar` text (UTF-16 on Windows, UTF-8 elsewhere) to and from CP850
+#[cfg(not(windows))]
+pub use self::{cp850ToUtf8 as cp850ToUnichar, utf8ToCp850 as unicharToCp850};
+#[cfg(windows)]
+pub use wide::{cp850ToUnichar, unicharToCp850};
 #[cfg(windows)]
 mod wide {
     use super::*;
 
     /// # Safety
     /// `src` must be NULL or a valid NUL-terminated string.
-    #[no_mangle]
-    pub unsafe extern "C" fn cp850ToUnichar(src: *const c_char) -> *mut u16 {
+    pub unsafe fn cp850ToUnichar(src: *const c_char) -> *mut u16 {
         match c_bytes(src) {
             Some(b) => {
                 let w: Vec<u16> = cp850_to_string(b).encode_utf16().collect();
@@ -200,8 +202,7 @@ mod wide {
 
     /// # Safety
     /// `src` must be NULL or a valid NUL-terminated wide string.
-    #[no_mangle]
-    pub unsafe extern "C" fn unicharToCp850(src: *const u16, removeIllegalChars: bool) -> *mut c_char {
+    pub unsafe fn unicharToCp850(src: *const u16, removeIllegalChars: bool) -> *mut c_char {
         if src.is_null() {
             return std::ptr::null_mut();
         }

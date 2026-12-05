@@ -4,8 +4,7 @@
 //!
 //! Both boxes run their own input/render loop until closed, using the first
 //! eight push buttons, check box 0 and text box 0, which are reserved for
-//! them. The printf-style loader message boxes stay in C
-//! (`ft2_sysreqs_shim.c`): Rust can't define variadic functions.
+//! them.
 
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::ptr::{addr_of_mut, null_mut};
@@ -40,7 +39,7 @@ pub const SYSTEM_REQUEST_Y_EXT: u16 = 91;
 
 pub const ASK_TYPE_QUIT: u8 = 0;
 
-// SDL2 events (SDL_events.h); field offsets in SDL_Event are checked in ft2_layout.rs
+// SDL2 events (SDL_events.h)
 pub const SDL_KEYDOWN: u32 = 0x300;
 pub const SDL_TEXTINPUT: u32 = 0x303;
 pub const SDL_MOUSEBUTTONDOWN: u32 = 0x401;
@@ -105,10 +104,9 @@ pub struct OkBoxData {
     pub returnData: i16,
     pub headline: *const c_char,
     pub text: *const c_char,
-    pub checkBoxCallback: Option<unsafe extern "C" fn()>,
+    pub checkBoxCallback: Option<unsafe fn()>,
 }
 
-#[no_mangle]
 pub static mut okBoxData: OkBoxData = OkBoxData {
     active: false,
     r#type: 0,
@@ -150,7 +148,6 @@ extern "C" {
     fn rand() -> c_int;
     fn atoi(s: *const c_char) -> c_int;
     fn free(p: *mut c_void);
-
 }
 
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
@@ -158,15 +155,7 @@ use crate::ft2_mouse::armMacGhostMouseCursorFix;
 use crate::ft2_keyboard::readKeyModifiers;
 use crate::ft2_events::handleWaitVblQuirk;
 
-/// Tests: replaces SDL_PollEvent() (a scripted event queue).
-#[cfg(test)]
-pub(crate) static mut TEST_POLL_EVENT: Option<unsafe fn(*mut u8) -> c_int> = None;
-
 pub(crate) unsafe fn poll_event(ev: &mut SdlEvent) -> bool {
-    #[cfg(test)]
-    if let Some(f) = TEST_POLL_EVENT {
-        return f(ev.0.as_mut_ptr()) != 0;
-    }
     SDL_PollEvent(ev) != 0
 }
 
@@ -322,12 +311,11 @@ unsafe fn end_dialog(oldID: i16, oldType: i16, wasBusy: bool) {
 /// Returns the button number (1..), or 0 for Esc / already open.
 /// With `checkBoxCallback` the box gets a "Don't show again" check box.
 /// Only call this from the main input/video thread.
-#[no_mangle]
-pub unsafe extern "C" fn okBox(
+pub unsafe fn okBox(
     type_: i16,
     headline: *const c_char,
     text: *const c_char,
-    checkBoxCallback: Option<unsafe extern "C" fn()>,
+    checkBoxCallback: Option<unsafe fn()>,
 ) -> i16 {
     const DEFAULT_PUSHBUTTON_WIDTH: u16 = 80;
 
@@ -496,8 +484,7 @@ pub unsafe extern "C" fn okBox(
 /// A text input box editing `edText` (NUL-terminated, room for
 /// `maxStrLen` characters plus the NUL). Returns the button number (1..),
 /// or 0 for Esc / already open. Only call this from the main input/video thread.
-#[no_mangle]
-pub unsafe extern "C" fn inputBox(type_: i16, headline: *const c_char, edText: *mut c_char, maxStrLen: u16) -> i16 {
+pub unsafe fn inputBox(type_: i16, headline: *const c_char, edText: *mut c_char, maxStrLen: u16) -> i16 {
     const PUSHBUTTON_W: u16 = 80;
     const TEXTBOX_W: u16 = 250;
     let wasBusy = vread!(editor.busy);
@@ -705,27 +692,15 @@ pub unsafe extern "C" fn inputBox(type_: i16, headline: *const c_char, edText: *
     returnVal
 }
 
-/// Tests: the messages okBoxThreadSafe() was asked to show before the main
-/// loop runs (it shows nothing and returns 0 then), as "headline: text".
-#[cfg(test)]
-pub(crate) static TEST_THREADSAFE_LOG: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
-
 /// okBox() for other threads: hands the box to the main loop and waits.
 /// Must NOT be called from the main input/video thread.
-#[no_mangle]
-pub unsafe extern "C" fn okBoxThreadSafe(
+pub unsafe fn okBoxThreadSafe(
     type_: i16,
     headline: *const c_char,
     text: *const c_char,
-    checkBoxCallback: Option<unsafe extern "C" fn()>,
+    checkBoxCallback: Option<unsafe fn()>,
 ) -> i16 {
     if !vread!(editor.mainLoopOngoing) {
-        #[cfg(test)]
-        TEST_THREADSAFE_LOG.lock().unwrap_or_else(|e| e.into_inner()).push(format!(
-            "{}: {}",
-            CStr::from_ptr(headline).to_string_lossy(),
-            CStr::from_ptr(text).to_string_lossy()
-        ));
         return 0; // the main loop hasn't started yet
     }
 
@@ -754,8 +729,7 @@ unsafe fn askQuit_RandomMsg() -> bool {
     okBox(type_, c"System request".as_ptr(), text.as_ptr(), None) == 1
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn askUnsavedChanges(type_: u8) -> bool {
+pub unsafe fn askUnsavedChanges(type_: u8) -> bool {
     let text = if type_ == ASK_TYPE_QUIT {
         c"You have unsaved changes in your song. Do you still want to quit and lose ALL changes?"
     } else {
@@ -764,8 +738,7 @@ pub unsafe extern "C" fn askUnsavedChanges(type_: u8) -> bool {
     okBox(2, c"System request".as_ptr(), text.as_ptr(), None) == 1
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn quitBox(skipQuitMsg: bool) -> i16 {
+pub unsafe fn quitBox(skipQuitMsg: bool) -> i16 {
     if ui.sysReqShown {
         return 0;
     }
@@ -821,21 +794,14 @@ pub unsafe fn showErrorMsg(text: &CStr) {
     }
 }
 
-/// `showErrorMsg()` for C (the tests' variadic `showErrorMsgBox()` stand-in
-/// formats its text and calls this).
-#[no_mangle]
-pub unsafe extern "C" fn ft2_showErrorMsg(text: *const c_char) {
-    showErrorMsg(CStr::from_ptr(text));
-}
-
 /// The loaders' message box (`myLoaderMsgBox()`): "System message".
-pub unsafe extern "C" fn loaderMsgBoxText(text: *const c_char) {
+pub unsafe fn loaderMsgBoxText(text: *const c_char) {
     okBox(0, c"System message".as_ptr(), text, None);
 }
 
 /// The loaders' message box from a loading thread (`myLoaderMsgBoxThreadSafe()`):
 /// waits until the main loop has shown and closed it.
-pub unsafe extern "C" fn loaderMsgBoxTextThreadSafe(text: *const c_char) {
+pub unsafe fn loaderMsgBoxTextThreadSafe(text: *const c_char) {
     okBoxThreadSafe(0, c"System message".as_ptr(), text, None);
 }
 

@@ -33,58 +33,16 @@ extern "C" {
     fn SDL_GetAudioDeviceName(index: c_int, iscapture: c_int) -> *const c_char;
 }
 
-/// Tests: replaces SDL's device list (`[output, input]`; `None` = a device
-/// whose name SDL can't give).
-#[cfg(test)]
-pub(crate) static mut TEST_AUDIO_DEVICES: Option<[Vec<Option<std::ffi::CString>>; 2]> = None;
-
 unsafe fn num_audio_devices(capture: bool) -> c_int {
-    #[cfg(test)]
-    if let Some(d) = &TEST_AUDIO_DEVICES {
-        return d[capture as usize].len() as c_int;
-    }
     SDL_GetNumAudioDevices(capture as c_int)
 }
 
 unsafe fn audio_device_name(index: c_int, capture: bool) -> *const c_char {
-    #[cfg(test)]
-    if let Some(d) = &TEST_AUDIO_DEVICES {
-        return match d[capture as usize].get(index as usize) {
-            Some(Some(s)) => s.as_ptr(),
-            _ => std::ptr::null(),
-        };
-    }
     SDL_GetAudioDeviceName(index, capture as c_int)
 }
 
-/// Tests: replaces reopening the audio device after a click in the list.
-#[cfg(test)]
-pub(crate) static mut TEST_SET_NEW_AUDIO_SETTINGS: Option<unsafe fn() -> bool> = None;
-
 unsafe fn new_audio_settings() -> bool {
-    #[cfg(test)]
-    if let Some(f) = TEST_SET_NEW_AUDIO_SETTINGS {
-        return f();
-    }
     setNewAudioSettings()
-}
-
-/// Tests: the fakes for the original C (its calls are renamed to these).
-#[cfg(test)]
-mod test_exports {
-    use super::*;
-    #[no_mangle]
-    unsafe extern "C" fn ft2_testGetNumAudioDevices(iscapture: c_int) -> c_int {
-        num_audio_devices(iscapture != 0)
-    }
-    #[no_mangle]
-    unsafe extern "C" fn ft2_testGetAudioDeviceName(index: c_int, iscapture: c_int) -> *const c_char {
-        audio_device_name(index, iscapture != 0)
-    }
-    #[no_mangle]
-    unsafe extern "C" fn ft2_testSetNewAudioSettings() -> bool {
-        new_audio_settings()
-    }
 }
 
 #[inline]
@@ -147,18 +105,15 @@ unsafe fn device_from_config(lineNum: usize) -> *mut c_char {
     devString
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn getAudioOutputDeviceFromConfig() -> *mut c_char {
+pub unsafe fn getAudioOutputDeviceFromConfig() -> *mut c_char {
     device_from_config(0)
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn getAudioInputDeviceFromConfig() -> *mut c_char {
+pub unsafe fn getAudioInputDeviceFromConfig() -> *mut c_char {
     device_from_config(1)
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn saveAudioDevicesToConfig(outputDevice: *const c_char, inputDevice: *const c_char) -> bool {
+pub unsafe fn saveAudioDevicesToConfig(outputDevice: *const c_char, inputDevice: *const c_char) -> bool {
     if editor.audioDevConfigFileLocationU.is_null() {
         return false;
     }
@@ -221,13 +176,11 @@ unsafe fn draw_list(y0: u16, rows: i32, scrollBarID: u16, num: i32, names: &[*mu
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawAudioOutputList() {
+pub unsafe fn drawAudioOutputList() {
     draw_list(18, 6, SB_AUDIO_OUTPUT_SCROLL, audio.outputDeviceNum, &audio.outputDeviceNames, audio.currOutputDevice, c"No audio output devices found!");
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawAudioInputList() {
+pub unsafe fn drawAudioInputList() {
     // (the C's clear height is 44: four rows)
     draw_list(105, 4, SB_AUDIO_INPUT_SCROLL, audio.inputDeviceNum, &audio.inputDeviceNames, audio.currInputDevice, c"No audio input devices found!");
 }
@@ -245,8 +198,7 @@ unsafe fn select_device(curr: &mut *mut c_char, devString: *mut c_char) -> bool 
     !curr.is_null()
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn testAudioDeviceListsMouseDown() -> bool {
+pub unsafe fn testAudioDeviceListsMouseDown() -> bool {
     if !audio_screen_shown() {
         return false;
     }
@@ -289,8 +241,7 @@ pub unsafe extern "C" fn testAudioDeviceListsMouseDown() -> bool {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn freeAudioDeviceLists() {
+pub unsafe fn freeAudioDeviceLists() {
     for i in 0..MAX_AUDIO_DEVICES {
         for names in [&mut audio.outputDeviceNames, &mut audio.inputDeviceNames] {
             if !names[i].is_null() {
@@ -310,8 +261,7 @@ unsafe fn free_str(p: &mut *mut c_char) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn freeAudioDeviceSelectorBuffers() {
+pub unsafe fn freeAudioDeviceSelectorBuffers() {
     if !editor.audioDevConfigFileLocationU.is_null() {
         free(editor.audioDevConfigFileLocationU as *mut c_void);
         editor.audioDevConfigFileLocationU = std::ptr::null_mut();
@@ -322,14 +272,12 @@ pub unsafe extern "C" fn freeAudioDeviceSelectorBuffers() {
     freeAudioDeviceLists();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setToDefaultAudioOutputDevice() {
+pub unsafe fn setToDefaultAudioOutputDevice() {
     free_str(&mut audio.currOutputDevice);
     audio.currOutputDevice = strdup(DEFAULT_AUDIO_DEV_STR.as_ptr());
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setToDefaultAudioInputDevice() {
+pub unsafe fn setToDefaultAudioInputDevice() {
     free_str(&mut audio.currInputDevice);
     audio.currInputDevice = strdup(DEFAULT_AUDIO_DEV_STR.as_ptr());
 }
@@ -356,8 +304,7 @@ unsafe fn scan(capture: bool, num: &mut i32, names: &mut [*mut c_char; MAX_AUDIO
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rescanAudioDevices() {
+pub unsafe fn rescanAudioDevices() {
     let listShown = audio_screen_shown();
 
     freeAudioDeviceLists();
@@ -379,35 +326,29 @@ pub unsafe extern "C" fn rescanAudioDevices() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn scrollAudInputDevListUp() {
+pub unsafe fn scrollAudInputDevListUp() {
     scrollBarScrollUp(SB_AUDIO_INPUT_SCROLL, 1);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn scrollAudInputDevListDown() {
+pub unsafe fn scrollAudInputDevListDown() {
     scrollBarScrollDown(SB_AUDIO_INPUT_SCROLL, 1);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn scrollAudOutputDevListUp() {
+pub unsafe fn scrollAudOutputDevListUp() {
     scrollBarScrollUp(SB_AUDIO_OUTPUT_SCROLL, 1);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn scrollAudOutputDevListDown() {
+pub unsafe fn scrollAudOutputDevListDown() {
     scrollBarScrollDown(SB_AUDIO_OUTPUT_SCROLL, 1);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sbAudOutputSetPos(_pos: u32) {
+pub unsafe fn sbAudOutputSetPos(_pos: u32) {
     if audio_screen_shown() {
         drawAudioOutputList();
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sbAudInputSetPos(_pos: u32) {
+pub unsafe fn sbAudInputSetPos(_pos: u32) {
     if audio_screen_shown() {
         drawAudioInputList();
     }

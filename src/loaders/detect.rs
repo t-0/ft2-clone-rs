@@ -6,6 +6,9 @@
 
 use super::common::*;
 use crate::ft2_structs::Unichar;
+use crate::loaders::bem::detectBEM;
+use crate::loaders::brr::detectBRR;
+use crate::loaders::compressed::{detectFLAC, detectMP3, detectOGG};
 
 // module formats (ft2_module_loader.c)
 pub const FORMAT_UNKNOWN: i8 = 0;
@@ -28,17 +31,8 @@ pub const SMP_FORMAT_OGG: i8 = 5;
 pub const SMP_FORMAT_MP3: i8 = 6;
 pub const SMP_FORMAT_BRR: i8 = 7;
 
-extern "C" {
-    fn detectBEM(f: *mut File) -> bool;
-    fn detectFLAC(f: *mut File, filenameU: *mut Unichar, filenameLen: u32) -> bool;
-    fn detectOGG(f: *mut File, filenameU: *mut Unichar, filenameLen: u32) -> bool;
-    fn detectMP3(f: *mut File, filenameU: *mut Unichar, filenameLen: u32) -> bool;
-    fn detectBRR(f: *mut File, filenameU: *mut Unichar, filenameLen: u32) -> bool;
-}
-
 /// Crude module detection. These aren't always accurate detections!
-#[no_mangle]
-pub unsafe extern "C" fn ft2rs_detectModule(f: *mut File) -> i8 {
+pub unsafe fn ft2rs_detectModule(f: *mut File) -> i8 {
     let mut d = [0u8; 256];
     let mut id = [0u8; 4];
 
@@ -132,8 +126,7 @@ pub unsafe extern "C" fn ft2rs_detectModule(f: *mut File) -> i8 {
 }
 
 /// Crude sample detection. These aren't always accurate detections!
-#[no_mangle]
-pub unsafe extern "C" fn ft2rs_detectSample(f: *mut File, filenameU: *mut Unichar, filenameLen: u32) -> i8 {
+pub unsafe fn ft2rs_detectSample(f: *mut File, filenameU: *mut Unichar, filenameLen: u32) -> i8 {
     let mut d = [0u8; 512];
 
     let old_pos = tell(f) as u32;

@@ -40,6 +40,9 @@ use crate::widgets::scrollbars::{hideScrollBar, scrollBarScrollLeft, scrollBarSc
 use crate::widgets::sysreqs::okBox;
 use crate::widgets::textboxes::{drawTextBox, hideTextBox, showTextBox};
 use crate::widgets::sysreqs::showErrorMsg;
+use crate::ft2_palette::{cfg_ColorNum, setPalette, showPaletteEditor};
+use crate::ft2_replayer::updateChanNums;
+use crate::ft2_wav_renderer::updateWavRendererSettings;
 
 pub use ids::*;
 
@@ -86,7 +89,7 @@ pub const PRECISE_BPM: u8 = 16;
 // config.windowFlags (the rest: ft2_video.rs)
 pub const START_IN_FULLSCR: u8 = 128;
 
-/// GUI element IDs and other C constants used here (checked in ft2_layout.rs)
+/// GUI element IDs and other C constants used here
 #[allow(dead_code)]
 pub mod ids {
     pub const AUDIO_SELECTORS_BOX_WIDTH: i32 = 247;
@@ -385,7 +388,6 @@ pub struct Config {
     pub audioInputFreq: u8,
 }
 
-#[no_mangle]
 pub static mut config: Config = unsafe { std::mem::zeroed() };
 
 pub(crate) static mut configBuffer: [u8; CONFIG_FILE_SIZE] = [0; CONFIG_FILE_SIZE];
@@ -394,13 +396,6 @@ extern "C" {
     fn malloc(size: usize) -> *mut c_void;
     fn free(p: *mut c_void);
     fn SDL_ShowCursor(toggle: c_int) -> c_int;
-
-    // not ported yet
-    fn setPalette(p: *const Pal16, redrawScreen: bool);
-    fn showPaletteEditor();
-    fn updateChanNums();
-    fn updateWavRendererSettings();
-    static cfg_ColorNum: u8;
 }
 
 /// The config as the bytes of FT2.CFG.
@@ -480,7 +475,7 @@ pub(crate) unsafe fn loadConfigFromBuffer(defaults: bool) {
         }
     }
 
-    // clamp the user palette (the C only clamped entry 0, 16 times; see C_BUGS.md)
+    // clamp the user palette (the C only clamped entry 0, 16 times)
     for i in 0..16 {
         let p = &mut config.userPal[i];
         p.r = p.r.min(63);
@@ -612,8 +607,7 @@ unsafe fn message(text: &CStr) {
     okBox(0, c"System message".as_ptr(), text.as_ptr(), None);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn resetConfig() {
+pub unsafe fn resetConfig() {
     let q = c"Are you sure you want to reset your FT2 configuration?";
     if okBox(2, c"System request".as_ptr(), q.as_ptr(), None) != 1 {
         return;
@@ -704,8 +698,7 @@ unsafe fn read_config_file(path: &std::path::Path) -> Result<(), ReadError> {
     Ok(())
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn loadConfig(showErrorFlag: bool) -> bool {
+pub unsafe fn loadConfig(showErrorFlag: bool) -> bool {
     // (this can be called at any time, so free these first)
     if !audio.currOutputDevice.is_null() {
         free(audio.currOutputDevice as *mut c_void);
@@ -748,8 +741,7 @@ pub unsafe extern "C" fn loadConfig(showErrorFlag: bool) -> bool {
 }
 
 /// "Load config" button
-#[no_mangle]
-pub unsafe extern "C" fn loadConfig2() {
+pub unsafe fn loadConfig2() {
     let oldWindowFlags = config.windowFlags;
     let oldSpecialFlags2 = config.specialFlags2;
 
@@ -769,8 +761,7 @@ fn path_len(p: &[c_char; 80]) -> u8 {
     p.iter().position(|&c| c == 0).unwrap_or(80) as u8
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn saveConfig(showErrorFlag: bool) -> bool {
+pub unsafe fn saveConfig(showErrorFlag: bool) -> bool {
     if editor.configFileLocationU.is_null() {
         if showErrorFlag {
             message(c"General I/O error during saving! Is the file in use?");
@@ -813,8 +804,7 @@ pub unsafe extern "C" fn saveConfig(showErrorFlag: bool) -> bool {
 }
 
 /// "Save config" button
-#[no_mangle]
-pub unsafe extern "C" fn saveConfig2() {
+pub unsafe fn saveConfig2() {
     saveConfig(CONFIG_SHOW_ERRORS);
 }
 
@@ -897,8 +887,7 @@ unsafe fn setConfigFileLocation() {
     editor.audioDevConfigFileLocationU = malloc_unichar(&sibling(&cfg, "audiodev.ini"));
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn loadConfigOrSetDefaults() {
+pub unsafe fn loadConfigOrSetDefaults() {
     setConfigFileLocation();
     if editor.configFileLocationU.is_null() {
         setDefaultConfigSettings();
@@ -972,8 +961,7 @@ unsafe fn setConfigRadioButtonStates() {
 }
 
 /// Also used by other screens.
-#[no_mangle]
-pub unsafe extern "C" fn setConfigAudioRadioButtonStates() {
+pub unsafe fn setConfigAudioRadioButtonStates() {
     // buffer size
     let id = if config.specialFlags & BUFFSIZE_512 != 0 {
         RB_CONFIG_SMALLER_LATENCY
@@ -1184,7 +1172,7 @@ unsafe fn setConfigMiscRadioButtonStates() {
     } else if w & WINSIZE_4X != 0 {
         RB_CONFIG_WIN_SIZE_4X
     } else {
-        RB_CONFIG_WIN_SIZE_AUTO // (the C used an uninitialized ID here; see C_BUGS.md)
+        RB_CONFIG_WIN_SIZE_AUTO // (the C used an uninitialized ID here)
     };
     check_in_group(RB_GROUP_CONFIG_WIN_SIZE, id);
 
@@ -1211,8 +1199,7 @@ unsafe fn frameworks(list: &[(u16, u16, u16, u16, u8)]) {
 const T1: u8 = FRAMEWORK_TYPE1;
 const T2: u8 = FRAMEWORK_TYPE2;
 
-#[no_mangle]
-pub unsafe extern "C" fn showConfigScreen() {
+pub unsafe fn showConfigScreen() {
     if ui.extendedPatternEditor {
         exitPatternEditorExtended();
     }
@@ -1514,8 +1501,7 @@ unsafe fn show_midi_screen() {
     showScrollBar(SB_MIDI_INPUT_SCROLL);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideConfigScreen() {
+pub unsafe fn hideConfigScreen() {
     // left side
     hideRadioButtonGroup(RB_GROUP_CONFIG_SELECT);
     hideCheckBox(CB_CONF_AUTOSAVE);
@@ -1653,8 +1639,7 @@ pub unsafe extern "C" fn hideConfigScreen() {
     ui.configScreenShown = false;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn exitConfigScreen() {
+pub unsafe fn exitConfigScreen() {
     hideConfigScreen();
     showTopScreen(RESTORE_SCREENS);
 }
@@ -1662,13 +1647,11 @@ pub unsafe extern "C" fn exitConfigScreen() {
 // ---------------------------------------------------------------------------
 // callbacks: audio
 
-#[no_mangle]
-pub unsafe extern "C" fn configToggleImportWarning() {
+pub unsafe fn configToggleImportWarning() {
     config.dontShowAgainFlags ^= DONT_SHOW_IMPORT_WARNING_FLAG;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn configToggleNotYetAppliedWarning() {
+pub unsafe fn configToggleNotYetAppliedWarning() {
     config.dontShowAgainFlags ^= DONT_SHOW_NOT_YET_APPLIED_WARNING_FLAG;
 }
 
@@ -1679,23 +1662,19 @@ unsafe fn switch_config_screen(button: u16, screen: u8) {
     showConfigScreen();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigAudio() {
+pub unsafe fn rbConfigAudio() {
     switch_config_screen(RB_CONFIG_AUDIO, CONFIG_SCREEN_AUDIO);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigLayout() {
+pub unsafe fn rbConfigLayout() {
     switch_config_screen(RB_CONFIG_LAYOUT, CONFIG_SCREEN_LAYOUT);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigMiscellaneous() {
+pub unsafe fn rbConfigMiscellaneous() {
     switch_config_screen(RB_CONFIG_MISCELLANEOUS, CONFIG_SCREEN_MISCELLANEOUS);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigMidiInput() {
+pub unsafe fn rbConfigMidiInput() {
     switch_config_screen(RB_CONFIG_MIDI_INPUT, CONFIG_SCREEN_MIDI_INPUT);
 }
 
@@ -1706,30 +1685,25 @@ unsafe fn set_buffer_size(flag: u8) {
     setNewAudioSettings();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigAudioShorterLatency() {
+pub unsafe fn rbConfigAudioShorterLatency() {
     set_buffer_size(BUFFSIZE_512);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigAudioMediumLatency() {
+pub unsafe fn rbConfigAudioMediumLatency() {
     set_buffer_size(BUFFSIZE_1024);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigAudioBiggerLatency() {
+pub unsafe fn rbConfigAudioBiggerLatency() {
     set_buffer_size(BUFFSIZE_2048);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigAudio16Bit() {
+pub unsafe fn rbConfigAudio16Bit() {
     config.specialFlags &= !BITDEPTH_32;
     config.specialFlags |= BITDEPTH_16;
     setNewAudioSettings();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigAudio32BitFloat() {
+pub unsafe fn rbConfigAudio32BitFloat() {
     config.specialFlags &= !BITDEPTH_16;
     config.specialFlags |= BITDEPTH_32;
     setNewAudioSettings();
@@ -1741,93 +1715,77 @@ unsafe fn set_interpolation(kind: u8, button: u16) {
     checkRadioButton(button);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigAudioIntrpDisabled() {
+pub unsafe fn rbConfigAudioIntrpDisabled() {
     set_interpolation(INTERPOLATION_DISABLED, RB_CONFIG_AUDIO_INTRP_DISABLED);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigAudioIntrpLinear() {
+pub unsafe fn rbConfigAudioIntrpLinear() {
     set_interpolation(INTERPOLATION_LINEAR, RB_CONFIG_AUDIO_INTRP_LINEAR);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigAudioIntrpQuadratic() {
+pub unsafe fn rbConfigAudioIntrpQuadratic() {
     set_interpolation(INTERPOLATION_QUADRATIC, RB_CONFIG_AUDIO_INTRP_QUADRATIC);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigAudioIntrpCubic() {
+pub unsafe fn rbConfigAudioIntrpCubic() {
     set_interpolation(INTERPOLATION_CUBIC, RB_CONFIG_AUDIO_INTRP_CUBIC);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigAudioIntrpSinc8() {
+pub unsafe fn rbConfigAudioIntrpSinc8() {
     set_interpolation(INTERPOLATION_SINC8, RB_CONFIG_AUDIO_INTRP_SINC8);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigAudioIntrpSinc16() {
+pub unsafe fn rbConfigAudioIntrpSinc16() {
     set_interpolation(INTERPOLATION_SINC16, RB_CONFIG_AUDIO_INTRP_SINC16);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigAudio44kHz() {
+pub unsafe fn rbConfigAudio44kHz() {
     config.audioFreq = 44100;
     setNewAudioSettings();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigAudio48kHz() {
+pub unsafe fn rbConfigAudio48kHz() {
     config.audioFreq = 48000;
     setNewAudioSettings();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigAudio96kHz() {
+pub unsafe fn rbConfigAudio96kHz() {
     config.audioFreq = 96000;
     setNewAudioSettings();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigAudioInput44kHz() {
+pub unsafe fn rbConfigAudioInput44kHz() {
     config.audioInputFreq = INPUT_FREQ_44KHZ;
     checkRadioButton(RB_CONFIG_AUDIO_INPUT_44KHZ);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigAudioInput48kHz() {
+pub unsafe fn rbConfigAudioInput48kHz() {
     config.audioInputFreq = INPUT_FREQ_48KHZ;
     checkRadioButton(RB_CONFIG_AUDIO_INPUT_48KHZ);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigAudioInput96kHz() {
+pub unsafe fn rbConfigAudioInput96kHz() {
     config.audioInputFreq = INPUT_FREQ_96KHZ;
     checkRadioButton(RB_CONFIG_AUDIO_INPUT_96KHZ);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigFreqSlidesAmiga() {
+pub unsafe fn rbConfigFreqSlidesAmiga() {
     lockMixerCallback();
     setLinearPeriods(false);
     unlockMixerCallback();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigFreqSlidesLinear() {
+pub unsafe fn rbConfigFreqSlidesLinear() {
     lockMixerCallback();
     setLinearPeriods(true);
     unlockMixerCallback();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbToggleAutoSaveConfig() {
+pub unsafe fn cbToggleAutoSaveConfig() {
     config.cfg_AutoSave ^= 1;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbMorePreciseBPM() {
+pub unsafe fn cbMorePreciseBPM() {
     config.specialFlags2 ^= PRECISE_BPM;
     checkBoxes[CB_CONF_MORE_PRECISE_BPM as usize].checked = config.specialFlags2 & PRECISE_BPM != 0;
     drawCheckBox(CB_CONF_MORE_PRECISE_BPM);
@@ -1837,8 +1795,7 @@ pub unsafe extern "C" fn cbMorePreciseBPM() {
     unlockMixerCallback();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbConfigVolRamp() {
+pub unsafe fn cbConfigVolRamp() {
     config.specialFlags ^= NO_VOLRAMP_FLAG;
     audioSetVolRamp(config.specialFlags & NO_VOLRAMP_FLAG == 0);
 }
@@ -1858,8 +1815,7 @@ unsafe fn redrawPatternEditor() {
 
 macro_rules! pattern_toggle {
     ($($name:ident => $field:ident),* $(,)?) => {$(
-        #[no_mangle]
-        pub unsafe extern "C" fn $name() {
+        pub unsafe fn $name() {
             config.$field ^= 1;
             redrawPatternEditor();
         }
@@ -1877,15 +1833,13 @@ pattern_toggle! {
     cbAltPatternLayout => ptnAlternativeLayout,
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbConfigAccidential() {
+pub unsafe fn cbConfigAccidential() {
     config.ptnAcc ^= 1;
     showCheckBox(CB_CONF_ACCIDENTAL);
     redrawPatternEditor();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbEnableCustomPointer() {
+pub unsafe fn cbEnableCustomPointer() {
     config.specialFlags2 ^= USE_OS_MOUSE_POINTER;
     checkBoxes[CB_CONF_ENABLE_CUSTOM_POINTER as usize].checked = config.specialFlags2 & USE_OS_MOUSE_POINTER == 0;
     drawCheckBox(CB_CONF_ENABLE_CUSTOM_POINTER);
@@ -1894,8 +1848,7 @@ pub unsafe extern "C" fn cbEnableCustomPointer() {
     createMouseCursors();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbSoftwareMouse() {
+pub unsafe fn cbSoftwareMouse() {
     config.specialFlags2 ^= HARDWARE_MOUSE;
     if !createMouseCursors() {
         message(c"Error: Couldn't create/show mouse cursor!");
@@ -1913,48 +1866,40 @@ unsafe fn set_mouse_type(kind: i16, button: u16) {
     setMouseShape(config.mouseType);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigMouseNice() {
+pub unsafe fn rbConfigMouseNice() {
     set_mouse_type(0, RB_CONFIG_MOUSE_NICE);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigMouseUgly() {
+pub unsafe fn rbConfigMouseUgly() {
     set_mouse_type(1, RB_CONFIG_MOUSE_UGLY);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigMouseAwful() {
+pub unsafe fn rbConfigMouseAwful() {
     set_mouse_type(2, RB_CONFIG_MOUSE_AWFUL);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigMouseUsable() {
+pub unsafe fn rbConfigMouseUsable() {
     set_mouse_type(3, RB_CONFIG_MOUSE_USABLE);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigMouseBusyVogue() {
+pub unsafe fn rbConfigMouseBusyVogue() {
     config.mouseAnimType = 2; // MOUSE_BUSY_SHAPE_GLASS
     checkRadioButton(RB_CONFIG_MOUSE_BUSY_GLASS);
     resetMouseBusyAnimation();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigMouseBusyMrH() {
+pub unsafe fn rbConfigMouseBusyMrH() {
     config.mouseAnimType = 0; // MOUSE_BUSY_SHAPE_CLOCK
     checkRadioButton(RB_CONFIG_MOUSE_BUSY_CLOCK);
     resetMouseBusyAnimation();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigScopeStandard() {
+pub unsafe fn rbConfigScopeStandard() {
     config.specialFlags &= !LINED_SCOPES;
     checkRadioButton(RB_CONFIG_SCOPE_NORMAL);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigScopeLined() {
+pub unsafe fn rbConfigScopeLined() {
     config.specialFlags |= LINED_SCOPES;
     checkRadioButton(RB_CONFIG_SCOPE_LINED);
 }
@@ -1966,23 +1911,19 @@ unsafe fn set_max_channels(n: i16, button: u16) {
     redrawPatternEditor();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPatt4Chans() {
+pub unsafe fn rbConfigPatt4Chans() {
     set_max_channels(MAX_CHANS_SHOWN_4, RB_CONFIG_MAXCHAN_4);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPatt6Chans() {
+pub unsafe fn rbConfigPatt6Chans() {
     set_max_channels(MAX_CHANS_SHOWN_6, RB_CONFIG_MAXCHAN_6);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPatt8Chans() {
+pub unsafe fn rbConfigPatt8Chans() {
     set_max_channels(MAX_CHANS_SHOWN_8, RB_CONFIG_MAXCHAN_8);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPatt12Chans() {
+pub unsafe fn rbConfigPatt12Chans() {
     set_max_channels(MAX_CHANS_SHOWN_12, RB_CONFIG_MAXCHAN_12);
 }
 
@@ -1993,38 +1934,32 @@ unsafe fn set_font(font: i16, button: u16) {
     redrawPatternEditor();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigFontCapitals() {
+pub unsafe fn rbConfigFontCapitals() {
     set_font(PATT_FONT_CAPITALS, RB_CONFIG_FONT_CAPITALS);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigFontLowerCase() {
+pub unsafe fn rbConfigFontLowerCase() {
     set_font(PATT_FONT_LOWERCASE, RB_CONFIG_FONT_LOWERCASE);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigFontFuture() {
+pub unsafe fn rbConfigFontFuture() {
     set_font(PATT_FONT_FUTURE, RB_CONFIG_FONT_FUTURE);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigFontBold() {
+pub unsafe fn rbConfigFontBold() {
     set_font(PATT_FONT_BOLD, RB_CONFIG_FONT_BOLD);
 }
 
 // ---------------------------------------------------------------------------
 // callbacks: miscellaneous
 
-#[no_mangle]
-pub unsafe extern "C" fn rbFileSortExt() {
+pub unsafe fn rbFileSortExt() {
     config.cfg_SortPriority = FILESORT_EXT;
     checkRadioButton(RB_CONFIG_FILESORT_EXT);
     editor.diskOpReadOnOpen = true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbFileSortName() {
+pub unsafe fn rbFileSortName() {
     config.cfg_SortPriority = FILESORT_NAME;
     checkRadioButton(RB_CONFIG_FILESORT_NAME);
     editor.diskOpReadOnOpen = true;
@@ -2041,35 +1976,29 @@ unsafe fn set_window_size(flag: u8, button: u16) {
     checkRadioButton(button);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbWinSizeAuto() {
+pub unsafe fn rbWinSizeAuto() {
     set_window_size(WINSIZE_AUTO, RB_CONFIG_WIN_SIZE_AUTO);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbWinSize1x() {
+pub unsafe fn rbWinSize1x() {
     set_window_size(WINSIZE_1X, RB_CONFIG_WIN_SIZE_1X);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbWinSize2x() {
+pub unsafe fn rbWinSize2x() {
     set_window_size(WINSIZE_2X, RB_CONFIG_WIN_SIZE_2X);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbWinSize3x() {
+pub unsafe fn rbWinSize3x() {
     set_window_size(WINSIZE_3X, RB_CONFIG_WIN_SIZE_3X);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbWinSize4x() {
+pub unsafe fn rbWinSize4x() {
     set_window_size(WINSIZE_4X, RB_CONFIG_WIN_SIZE_4X);
 }
 
 macro_rules! config_toggle {
     ($($name:ident => $field:ident),* $(,)?) => {$(
-        #[no_mangle]
-        pub unsafe extern "C" fn $name() {
+        pub unsafe fn $name() {
             config.$field ^= 1;
         }
     )*};
@@ -2092,8 +2021,7 @@ config_toggle! {
     cbMIDIRecAftert => recMIDIAftert,
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbMIDIEnable() {
+pub unsafe fn cbMIDIEnable() {
     write_volatile(addr_of_mut!(midi.enable), !read_volatile(addr_of!(midi.enable)));
 }
 
@@ -2105,20 +2033,17 @@ unsafe fn not_yet_applied_warning() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbVsyncOff() {
+pub unsafe fn cbVsyncOff() {
     config.windowFlags ^= FORCE_VSYNC_OFF;
     not_yet_applied_warning();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbFullScreen() {
+pub unsafe fn cbFullScreen() {
     config.windowFlags ^= START_IN_FULLSCR;
     not_yet_applied_warning();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbPixelFilter() {
+pub unsafe fn cbPixelFilter() {
     config.windowFlags ^= PIXEL_FILTER;
     recreateTexture();
     if video.fullscreen {
@@ -2127,8 +2052,7 @@ pub unsafe extern "C" fn cbPixelFilter() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbStretchImage() {
+pub unsafe fn cbStretchImage() {
     config.specialFlags2 ^= STRETCH_IMAGE;
     if video.fullscreen {
         leaveFullscreen();
@@ -2136,72 +2060,62 @@ pub unsafe extern "C" fn cbStretchImage() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn configQuantizeUp() {
+pub unsafe fn configQuantizeUp() {
     if config.recQuantRes <= 8 {
         config.recQuantRes = config.recQuantRes.wrapping_mul(2);
         drawQuantValue();
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn configQuantizeDown() {
+pub unsafe fn configQuantizeDown() {
     if config.recQuantRes > 1 {
         config.recQuantRes /= 2;
         drawQuantValue();
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn configMIDIChnUp() {
+pub unsafe fn configMIDIChnUp() {
     let c = config.recMIDIChn.wrapping_add(1) as i32;
     config.recMIDIChn = (((c - 1) & 15) + 1) as i16;
     drawMIDIChanValue();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn configMIDIChnDown() {
+pub unsafe fn configMIDIChnDown() {
     let c = config.recMIDIChn.wrapping_sub(1);
     config.recMIDIChn = ((((c.wrapping_sub(1)) as u16) & 15) + 1) as i16;
     drawMIDIChanValue();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn configMIDITransUp() {
+pub unsafe fn configMIDITransUp() {
     if config.recMIDITranspVal < 72 {
         config.recMIDITranspVal += 1;
         drawMIDITransp();
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn configMIDITransDown() {
+pub unsafe fn configMIDITransDown() {
     if config.recMIDITranspVal > -72 {
         config.recMIDITranspVal -= 1;
         drawMIDITransp();
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn configMIDISensDown() {
+pub unsafe fn configMIDISensDown() {
     scrollBarScrollLeft(SB_MIDI_SENS, 1);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn configMIDISensUp() {
+pub unsafe fn configMIDISensUp() {
     scrollBarScrollRight(SB_MIDI_SENS, 1);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sbMIDISens(pos: u32) {
+pub unsafe fn sbMIDISens(pos: u32) {
     if config.recMIDIVolSens != pos as i16 {
         config.recMIDIVolSens = pos as i16;
         drawMIDISens();
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sbAmp(pos: u32) {
+pub unsafe fn sbAmp(pos: u32) {
     // (int8_t)pos + 1, as in the C
     let amp = (pos as i8 as i32 + 1) as i16;
     if config.boostLevel != amp {
@@ -2212,18 +2126,15 @@ pub unsafe extern "C" fn sbAmp(pos: u32) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn configAmpDown() {
+pub unsafe fn configAmpDown() {
     scrollBarScrollLeft(SB_AMP_SCROLL, 1);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn configAmpUp() {
+pub unsafe fn configAmpUp() {
     scrollBarScrollRight(SB_AMP_SCROLL, 1);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sbMasterVol(pos: u32) {
+pub unsafe fn sbMasterVol(pos: u32) {
     if config.masterVol != pos as i16 {
         config.masterVol = pos as i16;
         setAudioAmp(config.boostLevel, config.masterVol, config.specialFlags & BITDEPTH_32 != 0);
@@ -2231,13 +2142,11 @@ pub unsafe extern "C" fn sbMasterVol(pos: u32) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn configMasterVolDown() {
+pub unsafe fn configMasterVolDown() {
     scrollBarScrollLeft(SB_MASTERVOL_SCROLL, 1);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn configMasterVolUp() {
+pub unsafe fn configMasterVolUp() {
     scrollBarScrollRight(SB_MASTERVOL_SCROLL, 1);
 }
 

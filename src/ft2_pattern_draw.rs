@@ -41,9 +41,6 @@ pub struct PattMark {
 /// (owned by ft2_pattern_ed.rs)
 pub use crate::ft2_pattern_ed::pattMark;
 
-extern "C" {
-}
-
 const DONT_TRIGGER_CALLBACK: bool = false;
 
 // font types (ft2_gui.h)
@@ -103,16 +100,14 @@ unsafe fn blit(mut src: *const u8, stride: usize, mut dst: *mut u32, w: usize, h
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn updatePattFontPtrs() {
+pub unsafe fn updatePattFontPtrs() {
     // config.ptnFont is pre-clamped and safe to use
     let font = config.ptnFont as usize;
     font4Ptr = bmp.font4.add(font * (FONT4_WIDTH * FONT4_CHAR_H));
     font5Ptr = bmp.font4.add((4 + font) * (FONT4_WIDTH * FONT4_CHAR_H));
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawPatternBorders() {
+pub unsafe fn drawPatternBorders() {
     // get heights/pos/rows depending on configuration
     let pattCoord =
         &pattCoord2Table[config.ptnStretch as usize][ui.pattChanScrollShown as usize][ui.extendedPatternEditor as usize];
@@ -481,8 +476,7 @@ unsafe fn drawCellNoVolColumn(xPos: u32, yPos: u32, p: &Note, color: u32) {
     drawEfx(xPos + efxX, yPos, p.efx, p.efxData, f, color);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn writePattern(currRow: i32, currPattern: i32) {
+pub unsafe fn writePattern(currRow: i32, currPattern: i32) {
     /* Draw pattern framework every time (erasing existing content).
     ** FT2 doesn't do this. This is quite lazy and consumes more CPU
     ** time than needed (overlapped drawing), but it makes the pattern
@@ -580,8 +574,7 @@ pub unsafe extern "C" fn writePattern(currRow: i32, currPattern: i32) {
 
 // ========== CHARACTER DRAWING ROUTINES FOR PATTERN EDITOR ==========
 
-#[no_mangle]
-pub unsafe extern "C" fn pattTwoHexOut(xPos: u32, yPos: u32, val: u8, color: u32) {
+pub unsafe fn pattTwoHexOut(xPos: u32, yPos: u32, val: u8, color: u32) {
     let dst = fb(xPos, yPos);
     blit(font4Ptr.add((val >> 4) as usize * FONT4_CHAR_W), FONT4_WIDTH, dst, FONT4_CHAR_W, FONT4_CHAR_H, color);
     blit(font4Ptr.add((val & 0x0F) as usize * FONT4_CHAR_W), FONT4_WIDTH, dst.add(FONT4_CHAR_W), FONT4_CHAR_W, FONT4_CHAR_H, color);

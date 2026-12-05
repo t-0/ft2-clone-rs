@@ -22,7 +22,7 @@ pub struct CheckBox {
     pub y: u16,
     pub clickAreaWidth: u16,
     pub clickAreaHeight: u16,
-    pub callbackFunc: Option<unsafe extern "C" fn()>,
+    pub callbackFunc: Option<unsafe fn()>,
     pub state: u8,
     pub checked: bool,
     pub visible: bool,
@@ -39,8 +39,7 @@ unsafe fn hit(c: *mut CheckBox) -> bool {
     mouse_inside((*c).x, (*c).y, (*c).clickAreaWidth as i32, (*c).clickAreaHeight as i32)
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawCheckBox(checkBoxID: u16) {
+pub unsafe fn drawCheckBox(checkBoxID: u16) {
     let Some(c) = cb(checkBoxID as usize) else { return };
     if !(*c).visible {
         return;
@@ -58,22 +57,19 @@ pub unsafe extern "C" fn drawCheckBox(checkBoxID: u16) {
     blitFast((*c).x, (*c).y, bmp.checkboxGfx.wrapping_add(frame * SIZE), CHECKBOX_W, CHECKBOX_H);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showCheckBox(checkBoxID: u16) {
+pub unsafe fn showCheckBox(checkBoxID: u16) {
     let Some(c) = cb(checkBoxID as usize) else { return };
     (*c).visible = true;
     drawCheckBox(checkBoxID);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideCheckBox(checkBoxID: u16) {
+pub unsafe fn hideCheckBox(checkBoxID: u16) {
     let Some(c) = cb(checkBoxID as usize) else { return };
     (*c).state = 0;
     (*c).visible = false;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn handleCheckBoxesWhileMouseDown() {
+pub unsafe fn handleCheckBoxesWhileMouseDown() {
     let id = mouse.lastUsedObjectID;
     let Some(c) = cb(id as usize) else { return };
     if !(*c).visible {
@@ -89,8 +85,7 @@ pub unsafe extern "C" fn handleCheckBoxesWhileMouseDown() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn testCheckBoxMouseDown() -> bool {
+pub unsafe fn testCheckBoxMouseDown() -> bool {
     // if a system request is open, only test the first (reserved) check box
     let range = if ui.sysReqShown { 0..1 } else { 1..NUM_CHECKBOXES };
     for i in range {
@@ -106,8 +101,7 @@ pub unsafe extern "C" fn testCheckBoxMouseDown() -> bool {
     false
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn testCheckBoxMouseRelease() {
+pub unsafe fn testCheckBoxMouseRelease() {
     if mouse.lastUsedObjectType != OBJECT_CHECKBOX || mouse.lastUsedObjectID == OBJECT_ID_NONE {
         return;
     }

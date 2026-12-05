@@ -22,8 +22,7 @@ const XM_INS_HDR_SIZE: usize = INSTR_HEADER_SIZE + MAX_SMP_PER_INST * XM_SMP_HDR
 /// so the data can be skipped (the extra samples are lost).
 static mut extraSampleLengths: [u32; 32 - MAX_SMP_PER_INST] = [0; 32 - MAX_SMP_PER_INST];
 
-#[no_mangle]
-pub unsafe extern "C" fn loadXM(f: *mut File, filesize: u32) -> bool {
+pub unsafe fn loadXM(f: *mut File, filesize: u32) -> bool {
     let mut h = [0u8; XM_HDR_SIZE];
 
     if (filesize as usize) < XM_HDR_SIZE || !read_exact(f, &mut h) {

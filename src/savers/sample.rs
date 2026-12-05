@@ -15,6 +15,8 @@ use crate::ft2_replayer::{getSampleC4Hz, get_loop_type, instr, Instr, Sample, LO
 use crate::ft2_structs::{editor, Unichar};
 use crate::mixer::ft2_mix::MAX_RIGHT_TAPS;
 use crate::ft2_sample_ed::{getSampleRangeEnd, getSampleRangeLength, getSampleRangeStart};
+use crate::ft2_diskop::{getDiskOpCurPath, getDiskOpSmpPath};
+use crate::ft2_mouse::{mouseAnimOn, setMouseBusy};
 
 const PROG_NAME_STR: &[u8] = b"Fasttracker II clone";
 const RANGED_DATA_STR: &[u8] = b"Ranged data from FT2";
@@ -26,13 +28,6 @@ const SMP_SAVE_MODE_WAV: u8 = 2;
 
 /// thread data
 static mut saveRangeFlag: bool = false;
-
-extern "C" {
-    fn getDiskOpCurPath() -> *const Unichar;
-    fn getDiskOpSmpPath() -> *const Unichar;
-    fn setMouseBusy(busy: bool);
-    fn mouseAnimOn();
-}
 
 /// Restores the original (un-fixed) interpolation tap samples after the
 /// loop end in the saved file.
@@ -74,7 +69,7 @@ unsafe fn file_restore_fixed_sample_data(filenameU: *const Unichar, sample_data_
         }
     }
 
-    let f = ufopen(filenameU, "r+b"); // open in read+update mode (binary: the C used "r+", text mode on Windows, see C_BUGS.md)
+    let f = ufopen(filenameU, "r+b"); // open in read+update mode (binary: the C used "r+", text mode on Windows)
     if f.is_null() {
         return;
     }
@@ -402,8 +397,7 @@ pub(crate) unsafe fn save_sample_now(filenameU: *const Unichar, ranged: bool) ->
 }
 
 /// Saves the current sample (or the marked range) on a thread.
-#[no_mangle]
-pub unsafe extern "C" fn saveSample(filenameU: *mut Unichar, saveAsRange: bool) {
+pub unsafe fn saveSample(filenameU: *mut Unichar, saveAsRange: bool) {
     saveRangeFlag = saveAsRange;
     ustrcpy(editor.tmpFilenameU, filenameU);
 
@@ -422,7 +416,7 @@ pub unsafe extern "C" fn saveSample(filenameU: *mut Unichar, saveAsRange: bool) 
         }
 
         if !save_sample_now(editor.tmpFilenameU, saveRangeFlag) {
-            setMouseBusy(false); // (the C left the busy pointer on after an error; see C_BUGS.md)
+            setMouseBusy(false); // (the C left the busy pointer on after an error)
         }
 
         // set back old working directory if we changed it

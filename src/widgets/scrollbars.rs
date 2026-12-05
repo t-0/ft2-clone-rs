@@ -60,7 +60,7 @@ pub struct ScrollBar {
     pub h: u16,
     pub r#type: u8,
     pub thumbType: u8,
-    pub callbackFunc: Option<unsafe extern "C" fn(pos: u32)>,
+    pub callbackFunc: Option<unsafe fn(pos: u32)>,
     pub visible: bool,
     pub state: u8,
     pub pos: u32,
@@ -90,8 +90,7 @@ unsafe fn call_back(s: *mut ScrollBar) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawScrollBar(scrollBarID: u16) {
+pub unsafe fn drawScrollBar(scrollBarID: u16) {
     let Some(s) = sb(scrollBarID as usize) else { return };
     if !(*s).visible {
         return;
@@ -123,15 +122,13 @@ pub unsafe extern "C" fn drawScrollBar(scrollBarID: u16) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showScrollBar(scrollBarID: u16) {
+pub unsafe fn showScrollBar(scrollBarID: u16) {
     let Some(s) = sb(scrollBarID as usize) else { return };
     (*s).visible = true;
     drawScrollBar(scrollBarID);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideScrollBar(scrollBarID: u16) {
+pub unsafe fn hideScrollBar(scrollBarID: u16) {
     let Some(s) = sb(scrollBarID as usize) else { return };
     (*s).state = 0;
     (*s).visible = false;
@@ -239,8 +236,7 @@ fn end_pos(s: &ScrollBar) -> u32 {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn scrollBarScrollUp(scrollBarID: u16, amount: u32) {
+pub unsafe fn scrollBarScrollUp(scrollBarID: u16, amount: u32) {
     let Some(s) = sb(scrollBarID as usize) else { return };
     if (*s).end < (*s).page || (*s).pos == 0 {
         return;
@@ -252,8 +248,7 @@ pub unsafe extern "C" fn scrollBarScrollUp(scrollBarID: u16, amount: u32) {
     call_back(s);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn scrollBarScrollDown(scrollBarID: u16, amount: u32) {
+pub unsafe fn scrollBarScrollDown(scrollBarID: u16, amount: u32) {
     let Some(s) = sb(scrollBarID as usize) else { return };
     if (*s).end < (*s).page {
         return;
@@ -272,18 +267,15 @@ pub unsafe extern "C" fn scrollBarScrollDown(scrollBarID: u16, amount: u32) {
     call_back(s);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn scrollBarScrollLeft(scrollBarID: u16, amount: u32) {
+pub unsafe fn scrollBarScrollLeft(scrollBarID: u16, amount: u32) {
     scrollBarScrollUp(scrollBarID, amount);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn scrollBarScrollRight(scrollBarID: u16, amount: u32) {
+pub unsafe fn scrollBarScrollRight(scrollBarID: u16, amount: u32) {
     scrollBarScrollDown(scrollBarID, amount);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setScrollBarPos(scrollBarID: u16, pos: u32, triggerCallBack: bool) {
+pub unsafe fn setScrollBarPos(scrollBarID: u16, pos: u32, triggerCallBack: bool) {
     let Some(s) = sb(scrollBarID as usize) else { return };
     if (*s).page == 0 {
         (*s).pos = 0;
@@ -306,13 +298,11 @@ pub unsafe extern "C" fn setScrollBarPos(scrollBarID: u16, pos: u32, triggerCall
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn getScrollBarPos(scrollBarID: u16) -> u32 {
+pub unsafe fn getScrollBarPos(scrollBarID: u16) -> u32 {
     sb(scrollBarID as usize).map_or(0, |s| (*s).pos)
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setScrollBarEnd(scrollBarID: u16, end: u32) {
+pub unsafe fn setScrollBarEnd(scrollBarID: u16, end: u32) {
     let Some(s) = sb(scrollBarID as usize) else { return };
     let end = end.max(1);
     (*s).end = end;
@@ -334,8 +324,7 @@ pub unsafe extern "C" fn setScrollBarEnd(scrollBarID: u16, end: u32) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setScrollBarPageLength(scrollBarID: u16, pageLength: u32) {
+pub unsafe fn setScrollBarPageLength(scrollBarID: u16, pageLength: u32) {
     let Some(s) = sb(scrollBarID as usize) else { return };
     (*s).page = pageLength.max(1);
     if (*s).end > 0 {
@@ -367,8 +356,7 @@ unsafe fn pos_from_mouse(s: *mut ScrollBar, m: i32) -> u32 {
     round_c((scrollPos as f64 * s.end as f64) / length as f64) as u32
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn testScrollBarMouseDown() -> bool {
+pub unsafe fn testScrollBarMouseDown() -> bool {
     // if a system request is open, only test the first three (reserved) scroll bars
     let range = if ui.sysReqShown { 0..3 } else { 3..NUM_SCROLLBARS };
     for i in range {
@@ -419,8 +407,7 @@ pub unsafe extern "C" fn testScrollBarMouseDown() -> bool {
     false
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn testScrollBarMouseRelease() {
+pub unsafe fn testScrollBarMouseRelease() {
     if mouse.lastUsedObjectType != OBJECT_SCROLLBAR || mouse.lastUsedObjectID == OBJECT_ID_NONE {
         return;
     }
@@ -432,8 +419,7 @@ pub unsafe extern "C" fn testScrollBarMouseRelease() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn handleScrollBarsWhileMouseDown() {
+pub unsafe fn handleScrollBarsWhileMouseDown() {
     let id = mouse.lastUsedObjectID;
     let Some(s) = sb(id as usize) else { return };
     if !(*s).visible {
@@ -463,8 +449,7 @@ pub unsafe extern "C" fn handleScrollBarsWhileMouseDown() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn initializeScrollBars() {
+pub unsafe fn initializeScrollBars() {
     let init: &[(u16, u32, u32)] = &[
         // (scroll bar, page length, end)
         (SB_CHAN_SCROLL, 8, 8),     // pattern editor

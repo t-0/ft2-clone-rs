@@ -2,7 +2,7 @@
 //! `ft2_sample_ed_features.c`): each is a small modal window with its own
 //! input loop, and does its work on a thread.
 //!
-//! Differences from the C (see C_BUGS.md):
+//! Differences from the C:
 //! - Enter in a dialog set `ui.sysReqEnterPressed`, which nothing cleared
 //!   while the dialog was open, so the dialog started its thread again on
 //!   every frame until the first one closed the dialog. A slow operation
@@ -14,8 +14,6 @@
 #![allow(non_upper_case_globals, non_snake_case, static_mut_refs, clippy::missing_safety_doc)]
 
 use std::ffi::{c_char, c_int};
-#[cfg(test)]
-use std::ffi::c_void;
 use std::ptr::{addr_of, addr_of_mut, read_volatile, write_volatile};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -52,9 +50,6 @@ const SDL_ENABLE: c_int = 1;
 
 extern "C" {
     fn SDL_EventState(type_: u32, state: c_int) -> u8;
-
-    // not ported yet
-    // ft2_sample_ed.c
 }
 
 static stopThread: AtomicBool = AtomicBool::new(false);
@@ -69,65 +64,9 @@ static mut echo_Distance: i32 = 0x100;
 static mut dVol_StartVol: f64 = 100.0;
 static mut dVol_EndVol: f64 = 100.0;
 
-/* ---------------------------- test hooks ------------------------------- */
-
-/// Tests run the dialog threads themselves (inline, or later) and feed the
-/// dialog loops' input.
-#[cfg(test)]
-pub(crate) static mut TEST_SPAWN: Option<unsafe fn(unsafe fn())> = None;
-#[cfg(test)]
-pub(crate) static mut TEST_READ_INPUT: Option<unsafe fn()> = None;
-
 /// Starts `f` on its own thread.
 unsafe fn spawn(name: &str, f: unsafe fn()) -> bool {
-    #[cfg(test)]
-    if let Some(hook) = TEST_SPAWN {
-        hook(f);
-        return true;
-    }
     std::thread::Builder::new().name(name.into()).spawn(move || unsafe { f() }).is_ok()
-}
-
-unsafe fn read_input() {
-    #[cfg(test)]
-    if let Some(hook) = TEST_READ_INPUT {
-        hook();
-        return;
-    }
-    readInput();
-}
-
-/// The reference C's SDL_CreateThread() in tests (renamed to this): goes
-/// through the same hook.
-#[cfg(test)]
-#[no_mangle]
-pub unsafe extern "C" fn ft2_testCreateThread(
-    f: unsafe extern "C" fn(*mut c_void) -> c_int,
-    _name: *const c_char,
-    data: *mut c_void,
-) -> *mut c_void {
-    static mut PENDING: Vec<(unsafe extern "C" fn(*mut c_void) -> c_int, usize)> = Vec::new();
-    unsafe fn run_pending() {
-        if let Some((f, data)) = PENDING.pop() {
-            f(data as *mut c_void);
-        }
-    }
-    PENDING.push((f, data as usize));
-    match TEST_SPAWN {
-        Some(hook) => hook(run_pending),
-        None => run_pending(),
-    }
-    1 as *mut c_void
-}
-
-#[cfg(test)]
-#[no_mangle]
-pub unsafe extern "C" fn ft2_testDetachThread(_thread: *mut c_void) {}
-
-#[cfg(test)]
-#[no_mangle]
-pub unsafe extern "C" fn ft2_testReadInput() {
-    read_input();
 }
 
 /* ------------------------------ helpers -------------------------------- */
@@ -153,7 +92,7 @@ unsafe fn takeEnter() -> bool {
     }
 }
 
-unsafe extern "C" fn pbExit() {
+unsafe fn pbExit() {
     closeDialog();
     exitFlag = true;
 }
@@ -212,7 +151,7 @@ unsafe fn drawBox(x: u16, y: u16, w: u16, h: u16) {
 }
 
 /// A dialog push button (index `i`).
-unsafe fn setButton(i: usize, caption: &'static std::ffi::CStr, x: u16, y: u16, w: u16, onUp: unsafe extern "C" fn()) {
+unsafe fn setButton(i: usize, caption: &'static std::ffi::CStr, x: u16, y: u16, w: u16, onUp: unsafe fn()) {
     let p: &mut PushButton = &mut pushButtons[i];
     *p = std::mem::zeroed();
     p.caption = caption.as_ptr() as *mut c_char;
@@ -225,7 +164,7 @@ unsafe fn setButton(i: usize, caption: &'static std::ffi::CStr, x: u16, y: u16, 
 }
 
 /// A scroll bar arrow button (index `i`): repeats while held.
-unsafe fn setArrow(i: usize, right: bool, x: u16, y: u16, onDown: unsafe extern "C" fn()) {
+unsafe fn setArrow(i: usize, right: bool, x: u16, y: u16, onDown: unsafe fn()) {
     let p: &mut PushButton = &mut pushButtons[i];
     *p = std::mem::zeroed();
     p.caption = if right { c"\x04" } else { c"\x03" }.as_ptr() as *mut c_char;
@@ -240,7 +179,7 @@ unsafe fn setArrow(i: usize, right: bool, x: u16, y: u16, onDown: unsafe extern 
 }
 
 /// A dialog scroll bar (index `i`) from 0 to `end`.
-unsafe fn setScrollBar(i: u16, x: u16, y: u16, w: u16, end: u32, cb: unsafe extern "C" fn(u32)) {
+unsafe fn setScrollBar(i: u16, x: u16, y: u16, w: u16, end: u32, cb: unsafe fn(u32)) {
     let s: &mut ScrollBar = &mut scrollBars[i as usize];
     *s = std::mem::zeroed();
     s.x = x;
@@ -257,7 +196,7 @@ unsafe fn setScrollBar(i: u16, x: u16, y: u16, w: u16, end: u32, cb: unsafe exte
 /// is pressed, `draw` draws the dialog each frame.
 unsafe fn dialogLoop(mut onEnter: impl FnMut(), mut draw: impl FnMut()) {
     while dialogShown() {
-        read_input();
+        readInput();
         if takeEnter() {
             onEnter();
         }
@@ -297,19 +236,19 @@ unsafe fn curSample() -> *mut Sample {
 
 /* ----------------------------- resample -------------------------------- */
 
-unsafe extern "C" fn sbSetResampleTones(pos: u32) {
+unsafe fn sbSetResampleTones(pos: u32) {
     if smpEd_RelReSmp != pos.wrapping_sub(36) as i8 {
         smpEd_RelReSmp = pos.wrapping_sub(36) as i8;
     }
 }
 
-unsafe extern "C" fn pbResampleTonesDown() {
+unsafe fn pbResampleTonesDown() {
     if smpEd_RelReSmp > -36 {
         smpEd_RelReSmp -= 1;
     }
 }
 
-unsafe extern "C" fn pbResampleTonesUp() {
+unsafe fn pbResampleTonesUp() {
     if smpEd_RelReSmp < 36 {
         smpEd_RelReSmp += 1;
     }
@@ -390,7 +329,7 @@ unsafe fn resampleThread() {
     closeDialog();
 }
 
-unsafe extern "C" fn pbDoResampling() {
+unsafe fn pbDoResampling() {
     startThread("resample thread", resampleThread);
 }
 
@@ -432,8 +371,7 @@ unsafe fn setupResampleBoxWidgets() {
     setScrollBar(0, 337, 234, 58, 36 * 2, sbSetResampleTones);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSampleResample() {
+pub unsafe fn pbSampleResample() {
     if !curSampleWithData() {
         return;
     }
@@ -471,59 +409,59 @@ pub unsafe extern "C" fn pbSampleResample() {
 
 /* ------------------------------- echo ---------------------------------- */
 
-unsafe extern "C" fn cbEchoAddMemory() {
+unsafe fn cbEchoAddMemory() {
     echo_AddMemory ^= true;
 }
 
-unsafe extern "C" fn sbSetEchoNumPos(pos: u32) {
+unsafe fn sbSetEchoNumPos(pos: u32) {
     if echo_nEcho as i32 != pos as i32 {
         echo_nEcho = pos as i16;
     }
 }
 
-unsafe extern "C" fn sbSetEchoDistPos(pos: u32) {
+unsafe fn sbSetEchoDistPos(pos: u32) {
     if echo_Distance != pos as i32 {
         echo_Distance = pos as i32;
     }
 }
 
-unsafe extern "C" fn sbSetEchoFadeoutPos(pos: u32) {
+unsafe fn sbSetEchoFadeoutPos(pos: u32) {
     if echo_VolChange as i32 != pos as i32 {
         echo_VolChange = pos as i16;
     }
 }
 
-unsafe extern "C" fn pbEchoNumDown() {
+unsafe fn pbEchoNumDown() {
     if echo_nEcho > 0 {
         echo_nEcho -= 1;
     }
 }
 
-unsafe extern "C" fn pbEchoNumUp() {
+unsafe fn pbEchoNumUp() {
     if echo_nEcho < 64 {
         echo_nEcho += 1;
     }
 }
 
-unsafe extern "C" fn pbEchoDistDown() {
+unsafe fn pbEchoDistDown() {
     if echo_Distance > 0 {
         echo_Distance -= 1;
     }
 }
 
-unsafe extern "C" fn pbEchoDistUp() {
+unsafe fn pbEchoDistUp() {
     if echo_Distance < 16384 {
         echo_Distance += 1;
     }
 }
 
-unsafe extern "C" fn pbEchoFadeoutDown() {
+unsafe fn pbEchoFadeoutDown() {
     if echo_VolChange > 0 {
         echo_VolChange -= 1;
     }
 }
 
-unsafe extern "C" fn pbEchoFadeoutUp() {
+unsafe fn pbEchoFadeoutUp() {
     if echo_VolChange < 100 {
         echo_VolChange += 1;
     }
@@ -639,7 +577,7 @@ unsafe fn createEchoThread() {
     closeDialog();
 }
 
-unsafe extern "C" fn pbCreateEcho() {
+unsafe fn pbCreateEcho() {
     stopThread.store(false, Ordering::Relaxed);
     startThread("echo thread", createEchoThread);
 }
@@ -690,13 +628,11 @@ unsafe fn setupEchoBoxWidgets() {
     setScrollBar(2, 368, 252, 66, 100, sbSetEchoFadeoutPos); // echo fadeout
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn handleEchoToolPanic() {
+pub unsafe fn handleEchoToolPanic() {
     stopThread.store(true, Ordering::Relaxed);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSampleEcho() {
+pub unsafe fn pbSampleEcho() {
     if !curSampleWithData() {
         return;
     }
@@ -839,23 +775,23 @@ unsafe fn mixThread() {
     closeDialog();
 }
 
-unsafe extern "C" fn pbMix() {
+unsafe fn pbMix() {
     startThread("sample mix thread", mixThread);
 }
 
-unsafe extern "C" fn sbSetMixBalancePos(pos: u32) {
+unsafe fn sbSetMixBalancePos(pos: u32) {
     if mix_Balance != pos as i8 {
         mix_Balance = pos as i8;
     }
 }
 
-unsafe extern "C" fn pbMixBalanceDown() {
+unsafe fn pbMixBalanceDown() {
     if mix_Balance > 0 {
         mix_Balance -= 1;
     }
 }
 
-unsafe extern "C" fn pbMixBalanceUp() {
+unsafe fn pbMixBalanceUp() {
     if mix_Balance < 100 {
         mix_Balance += 1;
     }
@@ -879,8 +815,7 @@ unsafe fn setupMixBoxWidgets() {
     setScrollBar(0, 345, 244, 66, 100, sbSetMixBalancePos); // mixing balance
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSampleMix() {
+pub unsafe fn pbSampleMix() {
     if editor.curInstr == 0 {
         return;
     }
@@ -931,40 +866,40 @@ fn snappedVolume(pos: u32) -> i32 {
     }
 }
 
-unsafe extern "C" fn sbSetStartVolPos(pos: u32) {
+unsafe fn sbSetStartVolPos(pos: u32) {
     if pos.wrapping_sub(200) as i32 != dVol_StartVol as i32 {
         dVol_StartVol = snappedVolume(pos) as f64;
     }
 }
 
-unsafe extern "C" fn sbSetEndVolPos(pos: u32) {
+unsafe fn sbSetEndVolPos(pos: u32) {
     if pos.wrapping_sub(200) as i32 != dVol_EndVol as i32 {
         dVol_EndVol = snappedVolume(pos) as f64;
     }
 }
 
-unsafe extern "C" fn pbSampStartVolDown() {
+unsafe fn pbSampStartVolDown() {
     if dVol_StartVol > -200.0 {
         dVol_StartVol -= 1.0;
     }
     dVol_StartVol = dVol_StartVol.floor();
 }
 
-unsafe extern "C" fn pbSampStartVolUp() {
+unsafe fn pbSampStartVolUp() {
     if dVol_StartVol < 200.0 {
         dVol_StartVol += 1.0;
     }
     dVol_StartVol = dVol_StartVol.floor();
 }
 
-unsafe extern "C" fn pbSampEndVolDown() {
+unsafe fn pbSampEndVolDown() {
     if dVol_EndVol > -200.0 {
         dVol_EndVol -= 1.0;
     }
     dVol_EndVol = dVol_EndVol.floor();
 }
 
-unsafe extern "C" fn pbSampEndVolUp() {
+unsafe fn pbSampEndVolUp() {
     if dVol_EndVol < 200.0 {
         dVol_EndVol += 1.0;
     }
@@ -1020,7 +955,7 @@ unsafe fn applyVolumeThread() {
     closeDialog();
 }
 
-unsafe extern "C" fn pbApplyVolume() {
+unsafe fn pbApplyVolume() {
     if dVol_StartVol == 100.0 && dVol_EndVol == 100.0 {
         closeDialog();
         return; // no volume change to be done
@@ -1089,7 +1024,7 @@ unsafe fn getMaxScaleThread() {
     setMouseBusy(false);
 }
 
-unsafe extern "C" fn pbGetMaxScale() {
+unsafe fn pbGetMaxScale() {
     startThread("sample modification thread", getMaxScaleThread);
 }
 
@@ -1155,8 +1090,7 @@ unsafe fn setupVolumeBoxWidgets() {
     setScrollBarPos(1, 200, DONT_TRIGGER_CALLBACK);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSampleVolume() {
+pub unsafe fn pbSampleVolume() {
     if !curSampleWithData() {
         return;
     }

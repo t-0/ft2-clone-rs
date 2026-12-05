@@ -1,9 +1,5 @@
 //! Constant lookup tables (port of `ft2_tables.c`).
 //!
-//! Every table keeps its C symbol name and memory layout (`#[no_mangle]`,
-//! `#[repr(C)]` element types), so the remaining C code links against these
-//! statics through the declarations in `ft2_tables.h`.
-//!
 //! The values were generated from the compiled C tables, and
 //! `tests::matches_c_tables` checks them against a byte dump of the
 //! originals.
@@ -115,24 +111,20 @@ static DEC2_STR_DATA: [u8; 100 * 3] = dec_strings::<100, { 100 * 3 }>(2);
 static DEC3_STR_DATA: [u8; 256 * 4] = dec_strings::<256, { 256 * 4 }>(3);
 
 /// "00".."99"
-#[no_mangle]
 pub static dec2StrTab: [CStrPtr; 100] = str_ptrs::<100>(&DEC2_STR_DATA, 3);
 
 /// "000".."255"
-#[no_mangle]
 pub static dec3StrTab: [CStrPtr; 256] = str_ptrs::<256>(&DEC3_STR_DATA, 4);
 
 /// Formula (supposed to be): `for i in 0..32 { x = i % 3 }`.
 /// This table is too short in FT2; the last 16 entries are overflown bytes
 /// from FT2's binary (confirmed identical on FT2.08 and FT2.09).
-#[no_mangle]
 pub static arpeggioTab: [u8; 32] = [
     0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0,
     0, 24, 49, 74, 97, 120, 141, 161, 180, 197, 212, 224, 235, 244, 250, 253,
 ];
 
 /// Formula: `round(64 * sin(-i * 2 * PI / 256))` for i in 0..256.
-#[no_mangle]
 pub static autoVibSineTab: [i8; 256] = [
     0, -2, -3, -5, -6, -8, -9, -11, -12, -14, -16, -17, -19, -20, -22, -23,
     -24, -26, -27, -29, -30, -32, -33, -34, -36, -37, -38, -39, -41, -42, -43, -44,
@@ -153,14 +145,12 @@ pub static autoVibSineTab: [i8; 256] = [
 ];
 
 /// For normal vibrato/tremolo. Formula: `floor(255 * sin(i * PI / 32))` for i in 0..32.
-#[no_mangle]
 pub static vibratoTab: [u8; 32] = [
     0, 24, 49, 74, 97, 120, 141, 161, 180, 197, 212, 224, 235, 244, 250, 253,
     255, 253, 250, 244, 235, 224, 212, 197, 180, 161, 141, 120, 97, 74, 49, 24,
 ];
 
 /// Bit-exact to FT2's table. Formula: `(1936 - i) * 4` for i in 0..1936.
-#[no_mangle]
 pub static linearPeriodLUT: [u16; 1936] = [
     7744, 7740, 7736, 7732, 7728, 7724, 7720, 7716, 7712, 7708, 7704, 7700,
     7696, 7692, 7688, 7684, 7680, 7676, 7672, 7668, 7664, 7660, 7656, 7652,
@@ -330,7 +320,6 @@ pub static linearPeriodLUT: [u16; 1936] = [
 /// simpler (more accurate) one would be
 /// `round((1712*4*16) / 2^((368+i) / (12*16)))`. The last values are wrong
 /// (but identical to FT2) because of that bug.
-#[no_mangle]
 pub static amigaPeriodLUT: [u16; 1936] = [
     29024, 28912, 28800, 28704, 28608, 28496, 28384, 28288, 28192, 28096, 28000, 27888,
     27776, 27680, 27584, 27488, 27392, 27296, 27200, 27104, 27008, 26912, 26816, 26720,
@@ -496,7 +485,6 @@ pub static amigaPeriodLUT: [u16; 1936] = [
     16, 8, 0, 0,
 ];
 
-#[no_mangle]
 pub static ptPeriods: [u16; 36] = [
     856, 808, 762, 720, 678, 640, 604, 570, 538, 508, 480, 453,
     428, 404, 381, 360, 339, 320, 302, 285, 269, 254, 240, 226,
@@ -504,7 +492,6 @@ pub static ptPeriods: [u16; 36] = [
 ];
 
 /// Used for .MOD loading/saving.
-#[no_mangle]
 pub static modPeriods: [u16; 96] = [
     6848, 6464, 6096, 5760, 5424, 5120, 4832, 4560, 4304, 4064, 3840, 3624,
     3424, 3232, 3048, 2880, 2712, 2560, 2416, 2280, 2152, 2032, 1920, 1812,
@@ -517,7 +504,6 @@ pub static modPeriods: [u16; 96] = [
 ];
 
 /// Normal font.
-#[no_mangle]
 pub static font1Widths: [u8; 128] = [
     8, 8, 4, 6, 7, 6, 7, 6, 6, 6, 6, 6, 6, 6, 8, 8,
     6, 9, 8, 8, 7, 7, 7, 7, 7, 8, 7, 7, 8, 8, 8, 8,
@@ -530,7 +516,6 @@ pub static font1Widths: [u8; 128] = [
 ];
 
 /// Big font.
-#[no_mangle]
 pub static font2Widths: [u8; 128] = [
     16, 16, 16, 16, 14, 16, 14, 16, 16, 16, 16, 16, 16, 16, 16, 16,
     16, 16, 16, 16, 14, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16,
@@ -544,7 +529,6 @@ pub static font2Widths: [u8; 128] = [
 
 /// FT2 palettes (18-bit VGA RGB, 16 color palette). Mutable: the config
 /// screen edits the user palette in place.
-#[no_mangle]
 pub static mut palTable: [[Pal16; 16]; 12] = [
     [
         pal(0, 0, 0), pal(30, 38, 63), pal(0, 0, 17), pal(63, 63, 63),
@@ -620,23 +604,19 @@ pub static mut palTable: [[Pal16; 16]; 12] = [
     ],
 ];
 
-#[no_mangle]
 pub static maxVisibleChans1: [i8; 4] = [
     4, 6, 8, 8,
 ];
 
-#[no_mangle]
 pub static maxVisibleChans2: [i8; 4] = [
     4, 6, 8, 12,
 ];
 
-#[no_mangle]
 pub static chanWidths: [u16; 6] = [
     141, 141, 93, 69, 45, 45,
 ];
 
 /// For pattern marking. Indexed `[stretch][channel scroll][extended editor]`.
-#[no_mangle]
 pub static pattCoordMouseTable: [[[PattCoordsMouse; 2]; 2]; 2] = [
     [
         [
@@ -660,7 +640,6 @@ pub static pattCoordMouseTable: [[[PattCoordsMouse; 2]; 2]; 2] = [
     ],
 ];
 
-#[no_mangle]
 pub static noteTab1: [u8; 96] = [
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
@@ -672,7 +651,6 @@ pub static noteTab1: [u8; 96] = [
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
 ];
 
-#[no_mangle]
 pub static noteTab2: [u8; 96] = [
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
@@ -684,7 +662,6 @@ pub static noteTab2: [u8; 96] = [
     7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7,
 ];
 
-#[no_mangle]
 pub static hex2Dec: [u8; 256] = [
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 16, 17, 18, 19, 20, 21,
     22, 23, 24, 25, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 48, 49,
@@ -705,7 +682,6 @@ pub static hex2Dec: [u8; 256] = [
 ];
 
 /// For actual pattern data drawing. Indexed `[stretch][channel scroll][extended editor]`.
-#[no_mangle]
 pub static pattCoordTable: [[[PattCoord; 2]; 2]; 2] = [
     [
         [
@@ -730,7 +706,6 @@ pub static pattCoordTable: [[[PattCoord; 2]; 2]; 2] = [
 ];
 
 /// For framework drawing. Indexed `[stretch][channel scroll][extended editor]`.
-#[no_mangle]
 pub static pattCoord2Table: [[[PattCoord2; 2]; 2]; 2] = [
     [
         [
@@ -755,7 +730,6 @@ pub static pattCoord2Table: [[[PattCoord2; 2]; 2]; 2] = [
 ];
 
 /// Indexed `[stretch][channel scroll][extended editor]`.
-#[no_mangle]
 pub static markCoordTable: [[[MarkCoord; 2]; 2]; 2] = [
     [
         [
@@ -780,7 +754,6 @@ pub static markCoordTable: [[[MarkCoord; 2]; 2]; 2] = [
 ];
 
 /// Indexed by `[volume column shown][4/6/8/12 columns visible][cursor column]`.
-#[no_mangle]
 pub static pattCursorXTab: [u8; 64] = [
     32, 88, 104, 0, 0, 120, 136, 152,
     32, 80, 88, 0, 0, 96, 104, 112,
@@ -793,7 +766,6 @@ pub static pattCursorXTab: [u8; 64] = [
 ];
 
 /// Indexed by `[volume column shown][4/6/8/12 columns visible][cursor column]`.
-#[no_mangle]
 pub static pattCursorWTab: [u8; 64] = [
     48, 16, 16, 0, 0, 16, 16, 16,
     48, 8, 8, 0, 0, 8, 8, 8,
@@ -805,13 +777,11 @@ pub static pattCursorWTab: [u8; 64] = [
     24, 4, 4, 4, 4, 4, 4, 4,
 ];
 
-#[no_mangle]
 pub static key2VolTab: [SdlKeycode; 16] = [
     key(b'0'), key(b'1'), key(b'2'), key(b'3'), key(b'4'), key(b'-'), key(b'+'), key(b'd'),
     key(b'u'), key(b's'), key(b'v'), key(b'p'), key(b'l'), key(b'r'), key(b'm'), 0,
 ];
 
-#[no_mangle]
 pub static key2EfxTab: [SdlKeycode; 36] = [
     key(b'0'), key(b'1'), key(b'2'), key(b'3'), key(b'4'), key(b'5'), key(b'6'), key(b'7'),
     key(b'8'), key(b'9'), key(b'a'), key(b'b'), key(b'c'), key(b'd'), key(b'e'), key(b'f'),
@@ -820,31 +790,26 @@ pub static key2EfxTab: [SdlKeycode; 36] = [
     key(b'w'), key(b'x'), key(b'y'), key(b'z'),
 ];
 
-#[no_mangle]
 pub static key2HexTab: [SdlKeycode; 16] = [
     key(b'0'), key(b'1'), key(b'2'), key(b'3'), key(b'4'), key(b'5'), key(b'6'), key(b'7'),
     key(b'8'), key(b'9'), key(b'a'), key(b'b'), key(b'c'), key(b'd'), key(b'e'), key(b'f'),
 ];
 
-#[no_mangle]
 pub static scopeMuteBMP_Widths: [u8; 16] = [
     162, 111, 76, 56, 42, 35, 28, 24,
     21, 21, 17, 17, 12, 12, 9, 9,
 ];
 
-#[no_mangle]
 pub static scopeMuteBMP_Heights: [u8; 16] = [
     27, 27, 26, 25, 25, 25, 24, 24,
     24, 24, 24, 24, 24, 24, 24, 24,
 ];
 
-#[no_mangle]
 pub static scopeMuteBMP_Offs: [u16; 16] = [
     0, 4374, 8748, 13122, 17496, 21870, 26244, 30618,
     34992, 34992, 39366, 39366, 43740, 43740, 48114, 48114,
 ];
 
-#[no_mangle]
 pub static scopeLenTab: [[u16; 32]; 16] = [
     [
         285, 285, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -897,7 +862,6 @@ pub static scopeLenTab: [[u16; 32]; 16] = [
 ];
 
 /// Default FT2 clone FT2.CFG (unencrypted).
-#[no_mangle]
 pub static defConfigData: [u8; CONFIG_FILE_SIZE] = [
     0x46, 0x61, 0x73, 0x74, 0x54, 0x72, 0x61, 0x63, 0x6B, 0x65, 0x72, 0x20, 0x32, 0x2E, 0x30, 0x20, 0x63, 0x6F, 0x6E, 0x66,
     0x69, 0x67, 0x75, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x20, 0x66, 0x69, 0x6C, 0x65, 0x1A, 0x01, 0x01, 0x80, 0xBB, 0x00,

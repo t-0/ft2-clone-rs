@@ -5,11 +5,11 @@
 //! zero and is set at run time.
 //!
 //! Generated from the C tables (preprocessed with the build's defines, so with
-//! HAS_MIDI) and checked against them entry by entry (`tables_ref_tests.rs`).
+//! HAS_MIDI).
 //! Windows has 8 more push buttons (the Disk Op drive letters, after
 //! PB_DISKOP_PARENT, `PB_DRIVE_SHIFT`) and other Parent/Root captions.
 //!
-//! The callbacks are the Rust functions, by their C names.
+//! The callbacks keep the C functions' names.
 
 #![allow(non_upper_case_globals, clippy::missing_safety_doc, clippy::too_many_arguments)]
 
@@ -21,6 +21,120 @@ use super::pushbuttons::{PushButton, NUM_PUSHBUTTONS, PB_DRIVE_SHIFT};
 use super::radiobuttons::{RadioButton, NUM_RADIOBUTTONS};
 use super::scrollbars::{ScrollBar, NUM_SCROLLBARS};
 use super::textboxes::{TextBox, NUM_TEXTBOXES};
+use crate::ft2_about::{exitAboutScreen, showAboutScreen};
+use crate::ft2_audioselector::{
+    rescanAudioDevices, sbAudInputSetPos, sbAudOutputSetPos, scrollAudInputDevListDown, scrollAudInputDevListUp,
+    scrollAudOutputDevListDown, scrollAudOutputDevListUp,
+};
+use crate::ft2_config::{
+    cbAltPatternLayout, cbChangePattLenInsDel, cbConfigAccidential, cbConfigChanNums, cbConfigFramework,
+    cbConfigHexCount, cbConfigLineColors, cbConfigPattStretch, cbConfigShowVolCol, cbConfigShowZeroes, cbConfigVolRamp,
+    cbEnableCustomPointer, cbFileOverwriteWarn, cbFullScreen, cbKillNotesAtStop, cbMIDIEnable, cbMIDIRecAftert,
+    cbMIDIRecAllChn, cbMIDIRecTransp, cbMIDIRecVelocity, cbMorePreciseBPM, cbMultiChanEdit, cbMultiChanKeyJazz,
+    cbMultiChanRec, cbPattCutToBuff, cbPixelFilter, cbQuantization, cbRecKeyOff, cbSampCutToBuff, cbSoftwareMouse,
+    cbStretchImage, cbToggleAutoSaveConfig, cbVsyncOff, configAmpDown, configAmpUp, configMasterVolDown,
+    configMasterVolUp, configMIDIChnDown, configMIDIChnUp, configMIDISensDown, configMIDISensUp, configMIDITransDown,
+    configMIDITransUp, configQuantizeDown, configQuantizeUp, exitConfigScreen, loadConfig2, rbConfigAudio,
+    rbConfigAudio16Bit, rbConfigAudio32BitFloat, rbConfigAudio44kHz, rbConfigAudio48kHz, rbConfigAudio96kHz,
+    rbConfigAudioBiggerLatency, rbConfigAudioInput44kHz, rbConfigAudioInput48kHz, rbConfigAudioInput96kHz,
+    rbConfigAudioIntrpCubic, rbConfigAudioIntrpDisabled, rbConfigAudioIntrpLinear, rbConfigAudioIntrpQuadratic,
+    rbConfigAudioIntrpSinc16, rbConfigAudioIntrpSinc8, rbConfigAudioMediumLatency, rbConfigAudioShorterLatency,
+    rbConfigFontBold, rbConfigFontCapitals, rbConfigFontFuture, rbConfigFontLowerCase, rbConfigFreqSlidesAmiga,
+    rbConfigFreqSlidesLinear, rbConfigLayout, rbConfigMidiInput, rbConfigMiscellaneous, rbConfigMouseAwful,
+    rbConfigMouseBusyMrH, rbConfigMouseBusyVogue, rbConfigMouseNice, rbConfigMouseUgly, rbConfigMouseUsable,
+    rbConfigPatt12Chans, rbConfigPatt4Chans, rbConfigPatt6Chans, rbConfigPatt8Chans, rbConfigScopeLined,
+    rbConfigScopeStandard, rbFileSortExt, rbFileSortName, rbWinSize1x, rbWinSize2x, rbWinSize3x, rbWinSize4x,
+    rbWinSizeAuto, resetConfig, saveConfig2, sbAmp, sbMasterVol, sbMIDISens, showConfigScreen,
+};
+use crate::ft2_diskop::{
+    cbDiskOpAllFiles, pbDiskOpDelete, pbDiskOpExit, pbDiskOpListDown, pbDiskOpListUp, pbDiskOpMakeDir, pbDiskOpParent,
+    pbDiskOpRefresh, pbDiskOpRename, pbDiskOpRoot, pbDiskOpSave, pbDiskOpSetPath, rbDiskOpInstr, rbDiskOpModSaveMod,
+    rbDiskOpModSaveWav, rbDiskOpModSaveXm, rbDiskOpModule, rbDiskOpPattern, rbDiskOpSample, rbDiskOpSmpSaveIff,
+    rbDiskOpSmpSaveRaw, rbDiskOpSmpSaveWav, rbDiskOpTrack, sbDiskOpSetPos, toggleDiskOpScreen,
+};
+use crate::ft2_edit::{
+    blockTranspAllIns12Dn, blockTranspAllIns12Up, blockTranspAllInsDn, blockTranspAllInsUp, blockTranspCurIns12Dn,
+    blockTranspCurIns12Up, blockTranspCurInsDn, blockTranspCurInsUp, pattTranspAllIns12Dn, pattTranspAllIns12Up,
+    pattTranspAllInsDn, pattTranspAllInsUp, pattTranspCurIns12Dn, pattTranspCurIns12Up, pattTranspCurInsDn,
+    pattTranspCurInsUp, remapBlock, remapPattern, remapSong, remapTrack, songTranspAllIns12Dn, songTranspAllIns12Up,
+    songTranspAllInsDn, songTranspAllInsUp, songTranspCurIns12Dn, songTranspCurIns12Up, songTranspCurInsDn,
+    songTranspCurInsUp, toggleCopyMask0, toggleCopyMask1, toggleCopyMask2, toggleCopyMask3, toggleCopyMask4,
+    toggleCopyMaskEnable, togglePasteMask0, togglePasteMask1, togglePasteMask2, togglePasteMask3, togglePasteMask4,
+    toggleTranspMask0, toggleTranspMask1, toggleTranspMask2, toggleTranspMask3, toggleTranspMask4,
+    trackTranspAllIns12Dn, trackTranspAllIns12Up, trackTranspAllInsDn, trackTranspAllInsUp, trackTranspCurIns12Dn,
+    trackTranspCurIns12Up, trackTranspCurInsDn, trackTranspCurInsUp,
+};
+use crate::ft2_help::{
+    exitHelpScreen, helpScrollDown, helpScrollSetPos, helpScrollUp, rbHelpEffects, rbHelpFAQ, rbHelpFeatures,
+    rbHelpHowToUseFT2, rbHelpKeybindings, rbHelpKnownBugs, showHelpScreen,
+};
+use crate::ft2_inst_ed::{
+    cbInstMidiEnable, cbInstMuteComputer, cbPEnv, cbPEnvLoop, cbPEnvSus, cbVEnv, cbVEnvLoop, cbVEnvSus, copyInstr,
+    exitInstEditor, fadeoutDown, fadeoutUp, ftuneDown, ftuneUp, midiBendDown, midiBendUp, midiChDown, midiChUp,
+    midiPrgDown, midiPrgUp, panDown, panEnvAdd, panEnvDel, panEnvRepEDown, panEnvRepEUp, panEnvRepSDown, panEnvRepSUp,
+    panEnvSusDown, panEnvSusUp, panPreDef1, panPreDef2, panPreDef3, panPreDef4, panPreDef5, panPreDef6, panUp,
+    rbVibWaveRampDown, rbVibWaveRampUp, rbVibWaveSine, rbVibWaveSquare, relativeNoteDown, relativeNoteOctDown,
+    relativeNoteOctUp, relativeNoteUp, sbMidiBendPos, sbMidiChPos, sbMidiPrgPos, setFadeoutScroll, setFinetuneScroll,
+    setPanningScroll, setVibDepthScroll, setVibSpeedScroll, setVibSweepScroll, setVolumeScroll, toggleInstEditor,
+    toggleInstEditorExt, vibDepthDown, vibDepthUp, vibSpeedDown, vibSpeedUp, vibSweepDown, vibSweepUp, volDown,
+    volEnvAdd, volEnvDel, volEnvRepEDown, volEnvRepEUp, volEnvRepSDown, volEnvRepSUp, volEnvSusDown, volEnvSusUp,
+    volPreDef1, volPreDef2, volPreDef3, volPreDef4, volPreDef5, volPreDef6, volUp, xchgInstr,
+};
+use crate::ft2_midi::{sbMidiInputSetPos, scrollMidiInputDevListDown, scrollMidiInputDevListUp};
+use crate::ft2_nibbles::{
+    nibblesExit, nibblesHelp, nibblesHighScore, nibblesPlay, nibblesSet1Player, nibblesSet2Players, nibblesSetAverage,
+    nibblesSetNovice, nibblesSetPro, nibblesSetTriton, nibblesToggleGrid, nibblesToggleSurround, nibblesToggleWrap,
+    pbNibbles,
+};
+use crate::ft2_palette::{
+    configPalBDown, configPalBUp, configPalContDown, configPalContUp, configPalGDown, configPalGUp, configPalRDown,
+    configPalRUp, rbConfigPalArctic, rbConfigPalAuroraBorealis, rbConfigPalBlockMark, rbConfigPalBlues,
+    rbConfigPalButttons, rbConfigPalDarkMode, rbConfigPalDesktop, rbConfigPalGold, rbConfigPalHeavyMetal,
+    rbConfigPalJungle, rbConfigPalLitheDark, rbConfigPalMouse, rbConfigPalPatternText, rbConfigPalRose,
+    rbConfigPalTextOnBlock, rbConfigPalUserDefined, rbConfigPalViolent, rbConfigPalWhyColors, sbPalBPos,
+    sbPalContrastPos, sbPalGPos, sbPalRPos,
+};
+use crate::ft2_pattern_ed::{
+    exitPatternEditorExtended, expandPattern, patternEditorExtended, pbAddChan, pbBPMDown, pbBPMUp, pbDecAdd,
+    pbEditPattDown, pbEditPattUp, pbIncAdd, pbPattLenDown, pbPattLenUp, pbPosEdDel, pbPosEdIns, pbPosEdLenDown,
+    pbPosEdLenUp, pbPosEdPattDown, pbPosEdPattUp, pbPosEdPosDown, pbPosEdPosUp, pbPosEdRepSDown, pbPosEdRepSUp,
+    pbSetInstrBank1, pbSetInstrBank10, pbSetInstrBank11, pbSetInstrBank12, pbSetInstrBank13, pbSetInstrBank14,
+    pbSetInstrBank15, pbSetInstrBank16, pbSetInstrBank2, pbSetInstrBank3, pbSetInstrBank4, pbSetInstrBank5,
+    pbSetInstrBank6, pbSetInstrBank7, pbSetInstrBank8, pbSetInstrBank9, pbSpeedDown, pbSpeedUp, pbSubChan,
+    pbSwapInstrBank, pbToggleBadge, pbToggleLogo, pbZap, sampleListScrollDown, sampleListScrollUp, sbPosEdPos,
+    sbSmpBankPos, scrollChannelLeft, scrollChannelRight, setChannelScrollPos, shrinkPattern, toggleAdvEdit,
+    toggleTranspose,
+};
+#[cfg(windows)]
+use crate::ft2_diskop::{
+    pbDiskOpDrive1, pbDiskOpDrive2, pbDiskOpDrive3, pbDiskOpDrive4, pbDiskOpDrive5, pbDiskOpDrive6, pbDiskOpDrive7,
+    pbDiskOpDrive8,
+};
+use crate::ft2_replayer::{pbPlayPtn, pbPlaySong, pbRecPtn, pbRecSng, stopPlaying};
+use crate::ft2_sample_ed::{
+    clearCopyBuffer, clearSample, copySmp, exitSampleEditor, fixDC, rangeAll, rbSample16bit, rbSample8bit,
+    rbSampleForwardLoop, rbSampleNoLoop, rbSamplePingpongLoop, sampCopy, sampCrop, sampCut, sampleBackwards,
+    sampleByteSwap, sampleChangeSign, sampMinimize, sampPaste, sampPlayDisplay, sampPlayNoteDown, sampPlayNoteUp,
+    sampPlayRange, sampPlayWave, sampRepeatDown, sampRepeatUp, sampReplenDown, sampReplenUp, sampXFade, saveRange,
+    scrollSampleData, scrollSampleDataLeft, scrollSampleDataRight, showAll, showRange, smpEdStop, toggleSampleEditor,
+    toggleSampleEditorExt, xchgSmp, zoomOut,
+};
+use crate::ft2_sample_ed_features::{pbSampleEcho, pbSampleMix, pbSampleResample, pbSampleVolume};
+use crate::ft2_sampling::startSampling;
+use crate::ft2_smpfx::{
+    cbSfxNormalization, hideSampleEffectsScreen, pbEffects, pbSfxAddBass, pbSfxAddTreble, pbSfxCyclesDown,
+    pbSfxCyclesUp, pbSfxHighPass, pbSfxLowPass, pbSfxResoDown, pbSfxResoUp, pbSfxSaw, pbSfxSetAmp, pbSfxSine,
+    pbSfxSquare, pbSfxSubBass, pbSfxSubTreble, pbSfxTriangle, pbSfxUndo,
+};
+use crate::ft2_trim::{
+    cbTrimSmpsTo8Bit, cbTrimUnusedChans, cbTrimUnusedInst, cbTrimUnusedPatt, cbTrimUnusedSamp, cbTrimUnusedSmpData,
+    pbTrimCalc, pbTrimDoTrim, toggleTrimScreen,
+};
+use crate::ft2_wav_renderer::{
+    cbToggleWavRenderIndividualTracks, pbWavAmpDown, pbWavAmpUp, pbWavExit, pbWavFreqDown, pbWavFreqUp, pbWavRender,
+    pbWavSongEndDown, pbWavSongEndUp, pbWavSongStartDown, pbWavSongStartUp, rbWavRenderBitDepth16,
+    rbWavRenderBitDepth32,
+};
 
 // radio button groups and scroll bar types (ft2_radiobuttons.h, ft2_scrollbars.h)
 
@@ -61,500 +175,14 @@ const SCROLLBAR_VERTICAL: u8 = 1;
 /// `PATH_MAX` (the Disk Op file name box's length: per platform)
 const PATH_MAX: u16 = crate::ft2_diskop::PATH_MAX as u16;
 
-// the callbacks (Rust functions with C names)
-extern "C" {
-    fn blockTranspAllIns12Dn();
-    fn blockTranspAllIns12Up();
-    fn blockTranspAllInsDn();
-    fn blockTranspAllInsUp();
-    fn blockTranspCurIns12Dn();
-    fn blockTranspCurIns12Up();
-    fn blockTranspCurInsDn();
-    fn blockTranspCurInsUp();
-    fn cbAltPatternLayout();
-    fn cbChangePattLenInsDel();
-    fn cbConfigAccidential();
-    fn cbConfigChanNums();
-    fn cbConfigFramework();
-    fn cbConfigHexCount();
-    fn cbConfigLineColors();
-    fn cbConfigPattStretch();
-    fn cbConfigShowVolCol();
-    fn cbConfigShowZeroes();
-    fn cbConfigVolRamp();
-    fn cbDiskOpAllFiles();
-    fn cbEnableCustomPointer();
-    fn cbFileOverwriteWarn();
-    fn cbFullScreen();
-    fn cbInstMidiEnable();
-    fn cbInstMuteComputer();
-    fn cbKillNotesAtStop();
-    fn cbMIDIEnable();
-    fn cbMIDIRecAftert();
-    fn cbMIDIRecAllChn();
-    fn cbMIDIRecTransp();
-    fn cbMIDIRecVelocity();
-    fn cbMorePreciseBPM();
-    fn cbMultiChanEdit();
-    fn cbMultiChanKeyJazz();
-    fn cbMultiChanRec();
-    fn cbPEnv();
-    fn cbPEnvLoop();
-    fn cbPEnvSus();
-    fn cbPattCutToBuff();
-    fn cbPixelFilter();
-    fn cbQuantization();
-    fn cbRecKeyOff();
-    fn cbSampCutToBuff();
-    fn cbSfxNormalization();
-    fn cbSoftwareMouse();
-    fn cbStretchImage();
-    fn cbToggleAutoSaveConfig();
-    fn cbToggleWavRenderIndividualTracks();
-    fn cbTrimSmpsTo8Bit();
-    fn cbTrimUnusedChans();
-    fn cbTrimUnusedInst();
-    fn cbTrimUnusedPatt();
-    fn cbTrimUnusedSamp();
-    fn cbTrimUnusedSmpData();
-    fn cbVEnv();
-    fn cbVEnvLoop();
-    fn cbVEnvSus();
-    fn cbVsyncOff();
-    fn clearCopyBuffer();
-    fn clearSample();
-    fn configAmpDown();
-    fn configAmpUp();
-    fn configMIDIChnDown();
-    fn configMIDIChnUp();
-    fn configMIDISensDown();
-    fn configMIDISensUp();
-    fn configMIDITransDown();
-    fn configMIDITransUp();
-    fn configMasterVolDown();
-    fn configMasterVolUp();
-    fn configPalBDown();
-    fn configPalBUp();
-    fn configPalContDown();
-    fn configPalContUp();
-    fn configPalGDown();
-    fn configPalGUp();
-    fn configPalRDown();
-    fn configPalRUp();
-    fn configQuantizeDown();
-    fn configQuantizeUp();
-    fn copyInstr();
-    fn copySmp();
-    fn exitAboutScreen();
-    fn exitConfigScreen();
-    fn exitHelpScreen();
-    fn exitInstEditor();
-    fn exitPatternEditorExtended();
-    fn exitSampleEditor();
-    fn expandPattern();
-    fn fadeoutDown();
-    fn fadeoutUp();
-    fn fixDC();
-    fn ftuneDown();
-    fn ftuneUp();
-    fn helpScrollDown();
-    fn helpScrollUp();
-    fn hideSampleEffectsScreen();
-    fn loadConfig2();
-    fn midiBendDown();
-    fn midiBendUp();
-    fn midiChDown();
-    fn midiChUp();
-    fn midiPrgDown();
-    fn midiPrgUp();
-    fn nibblesExit();
-    fn nibblesHelp();
-    fn nibblesHighScore();
-    fn nibblesPlay();
-    fn nibblesSet1Player();
-    fn nibblesSet2Players();
-    fn nibblesSetAverage();
-    fn nibblesSetNovice();
-    fn nibblesSetPro();
-    fn nibblesSetTriton();
-    fn nibblesToggleGrid();
-    fn nibblesToggleSurround();
-    fn nibblesToggleWrap();
-    fn panDown();
-    fn panEnvAdd();
-    fn panEnvDel();
-    fn panEnvRepEDown();
-    fn panEnvRepEUp();
-    fn panEnvRepSDown();
-    fn panEnvRepSUp();
-    fn panEnvSusDown();
-    fn panEnvSusUp();
-    fn panPreDef1();
-    fn panPreDef2();
-    fn panPreDef3();
-    fn panPreDef4();
-    fn panPreDef5();
-    fn panPreDef6();
-    fn panUp();
-    fn pattTranspAllIns12Dn();
-    fn pattTranspAllIns12Up();
-    fn pattTranspAllInsDn();
-    fn pattTranspAllInsUp();
-    fn pattTranspCurIns12Dn();
-    fn pattTranspCurIns12Up();
-    fn pattTranspCurInsDn();
-    fn pattTranspCurInsUp();
-    fn patternEditorExtended();
-    fn pbAddChan();
-    fn pbBPMDown();
-    fn pbBPMUp();
-    fn pbDecAdd();
-    fn pbDiskOpDelete();
-    fn pbDiskOpExit();
-    fn pbDiskOpListDown();
-    fn pbDiskOpListUp();
-    fn pbDiskOpMakeDir();
-    fn pbDiskOpParent();
-    #[cfg(windows)]
-    fn pbDiskOpDrive1();
-    #[cfg(windows)]
-    fn pbDiskOpDrive2();
-    #[cfg(windows)]
-    fn pbDiskOpDrive3();
-    #[cfg(windows)]
-    fn pbDiskOpDrive4();
-    #[cfg(windows)]
-    fn pbDiskOpDrive5();
-    #[cfg(windows)]
-    fn pbDiskOpDrive6();
-    #[cfg(windows)]
-    fn pbDiskOpDrive7();
-    #[cfg(windows)]
-    fn pbDiskOpDrive8();
-    fn pbDiskOpRefresh();
-    fn pbDiskOpRename();
-    fn pbDiskOpRoot();
-    fn pbDiskOpSave();
-    fn pbDiskOpSetPath();
-    fn pbEditPattDown();
-    fn pbEditPattUp();
-    fn pbEffects();
-    fn pbIncAdd();
-    fn pbNibbles();
-    fn pbPattLenDown();
-    fn pbPattLenUp();
-    fn pbPlayPtn();
-    fn pbPlaySong();
-    fn pbPosEdDel();
-    fn pbPosEdIns();
-    fn pbPosEdLenDown();
-    fn pbPosEdLenUp();
-    fn pbPosEdPattDown();
-    fn pbPosEdPattUp();
-    fn pbPosEdPosDown();
-    fn pbPosEdPosUp();
-    fn pbPosEdRepSDown();
-    fn pbPosEdRepSUp();
-    fn pbRecPtn();
-    fn pbRecSng();
-    fn pbSampleEcho();
-    fn pbSampleMix();
-    fn pbSampleResample();
-    fn pbSampleVolume();
-    fn pbSetInstrBank1();
-    fn pbSetInstrBank10();
-    fn pbSetInstrBank11();
-    fn pbSetInstrBank12();
-    fn pbSetInstrBank13();
-    fn pbSetInstrBank14();
-    fn pbSetInstrBank15();
-    fn pbSetInstrBank16();
-    fn pbSetInstrBank2();
-    fn pbSetInstrBank3();
-    fn pbSetInstrBank4();
-    fn pbSetInstrBank5();
-    fn pbSetInstrBank6();
-    fn pbSetInstrBank7();
-    fn pbSetInstrBank8();
-    fn pbSetInstrBank9();
-    fn pbSfxAddBass();
-    fn pbSfxAddTreble();
-    fn pbSfxCyclesDown();
-    fn pbSfxCyclesUp();
-    fn pbSfxHighPass();
-    fn pbSfxLowPass();
-    fn pbSfxResoDown();
-    fn pbSfxResoUp();
-    fn pbSfxSaw();
-    fn pbSfxSetAmp();
-    fn pbSfxSine();
-    fn pbSfxSquare();
-    fn pbSfxSubBass();
-    fn pbSfxSubTreble();
-    fn pbSfxTriangle();
-    fn pbSfxUndo();
-    fn pbSpeedDown();
-    fn pbSpeedUp();
-    fn pbSubChan();
-    fn pbSwapInstrBank();
-    fn pbToggleBadge();
-    fn pbToggleLogo();
-    fn pbTrimCalc();
-    fn pbTrimDoTrim();
-    fn pbWavAmpDown();
-    fn pbWavAmpUp();
-    fn pbWavExit();
-    fn pbWavFreqDown();
-    fn pbWavFreqUp();
-    fn pbWavRender();
-    fn pbWavSongEndDown();
-    fn pbWavSongEndUp();
-    fn pbWavSongStartDown();
-    fn pbWavSongStartUp();
-    fn pbZap();
-    fn rangeAll();
-    fn rbConfigAudio();
-    fn rbConfigAudio16Bit();
-    fn rbConfigAudio32BitFloat();
-    fn rbConfigAudio44kHz();
-    fn rbConfigAudio48kHz();
-    fn rbConfigAudio96kHz();
-    fn rbConfigAudioBiggerLatency();
-    fn rbConfigAudioInput44kHz();
-    fn rbConfigAudioInput48kHz();
-    fn rbConfigAudioInput96kHz();
-    fn rbConfigAudioIntrpCubic();
-    fn rbConfigAudioIntrpDisabled();
-    fn rbConfigAudioIntrpLinear();
-    fn rbConfigAudioIntrpQuadratic();
-    fn rbConfigAudioIntrpSinc16();
-    fn rbConfigAudioIntrpSinc8();
-    fn rbConfigAudioMediumLatency();
-    fn rbConfigAudioShorterLatency();
-    fn rbConfigFontBold();
-    fn rbConfigFontCapitals();
-    fn rbConfigFontFuture();
-    fn rbConfigFontLowerCase();
-    fn rbConfigFreqSlidesAmiga();
-    fn rbConfigFreqSlidesLinear();
-    fn rbConfigLayout();
-    fn rbConfigMidiInput();
-    fn rbConfigMiscellaneous();
-    fn rbConfigMouseAwful();
-    fn rbConfigMouseBusyMrH();
-    fn rbConfigMouseBusyVogue();
-    fn rbConfigMouseNice();
-    fn rbConfigMouseUgly();
-    fn rbConfigMouseUsable();
-    fn rbConfigPalArctic();
-    fn rbConfigPalAuroraBorealis();
-    fn rbConfigPalBlockMark();
-    fn rbConfigPalBlues();
-    fn rbConfigPalButttons();
-    fn rbConfigPalDarkMode();
-    fn rbConfigPalDesktop();
-    fn rbConfigPalGold();
-    fn rbConfigPalHeavyMetal();
-    fn rbConfigPalJungle();
-    fn rbConfigPalLitheDark();
-    fn rbConfigPalMouse();
-    fn rbConfigPalPatternText();
-    fn rbConfigPalRose();
-    fn rbConfigPalTextOnBlock();
-    fn rbConfigPalUserDefined();
-    fn rbConfigPalViolent();
-    fn rbConfigPalWhyColors();
-    fn rbConfigPatt12Chans();
-    fn rbConfigPatt4Chans();
-    fn rbConfigPatt6Chans();
-    fn rbConfigPatt8Chans();
-    fn rbConfigScopeLined();
-    fn rbConfigScopeStandard();
-    fn rbDiskOpInstr();
-    fn rbDiskOpModSaveMod();
-    fn rbDiskOpModSaveWav();
-    fn rbDiskOpModSaveXm();
-    fn rbDiskOpModule();
-    fn rbDiskOpPattern();
-    fn rbDiskOpSample();
-    fn rbDiskOpSmpSaveIff();
-    fn rbDiskOpSmpSaveRaw();
-    fn rbDiskOpSmpSaveWav();
-    fn rbDiskOpTrack();
-    fn rbFileSortExt();
-    fn rbFileSortName();
-    fn rbHelpEffects();
-    fn rbHelpFAQ();
-    fn rbHelpFeatures();
-    fn rbHelpHowToUseFT2();
-    fn rbHelpKeybindings();
-    fn rbHelpKnownBugs();
-    fn rbSample16bit();
-    fn rbSample8bit();
-    fn rbSampleForwardLoop();
-    fn rbSampleNoLoop();
-    fn rbSamplePingpongLoop();
-    fn rbVibWaveRampDown();
-    fn rbVibWaveRampUp();
-    fn rbVibWaveSine();
-    fn rbVibWaveSquare();
-    fn rbWavRenderBitDepth16();
-    fn rbWavRenderBitDepth32();
-    fn rbWinSize1x();
-    fn rbWinSize2x();
-    fn rbWinSize3x();
-    fn rbWinSize4x();
-    fn rbWinSizeAuto();
-    fn relativeNoteDown();
-    fn relativeNoteOctDown();
-    fn relativeNoteOctUp();
-    fn relativeNoteUp();
-    fn remapBlock();
-    fn remapPattern();
-    fn remapSong();
-    fn remapTrack();
-    fn rescanAudioDevices();
-    fn resetConfig();
-    fn sampCopy();
-    fn sampCrop();
-    fn sampCut();
-    fn sampMinimize();
-    fn sampPaste();
-    fn sampPlayDisplay();
-    fn sampPlayNoteDown();
-    fn sampPlayNoteUp();
-    fn sampPlayRange();
-    fn sampPlayWave();
-    fn sampRepeatDown();
-    fn sampRepeatUp();
-    fn sampReplenDown();
-    fn sampReplenUp();
-    fn sampXFade();
-    fn sampleBackwards();
-    fn sampleByteSwap();
-    fn sampleChangeSign();
-    fn sampleListScrollDown();
-    fn sampleListScrollUp();
-    fn saveConfig2();
-    fn saveRange();
-    fn scrollAudInputDevListDown();
-    fn scrollAudInputDevListUp();
-    fn scrollAudOutputDevListDown();
-    fn scrollAudOutputDevListUp();
-    fn scrollChannelLeft();
-    fn scrollChannelRight();
-    fn scrollMidiInputDevListDown();
-    fn scrollMidiInputDevListUp();
-    fn scrollSampleDataLeft();
-    fn scrollSampleDataRight();
-    fn showAboutScreen();
-    fn showAll();
-    fn showConfigScreen();
-    fn showHelpScreen();
-    fn showRange();
-    fn shrinkPattern();
-    fn smpEdStop();
-    fn songTranspAllIns12Dn();
-    fn songTranspAllIns12Up();
-    fn songTranspAllInsDn();
-    fn songTranspAllInsUp();
-    fn songTranspCurIns12Dn();
-    fn songTranspCurIns12Up();
-    fn songTranspCurInsDn();
-    fn songTranspCurInsUp();
-    fn startSampling();
-    fn stopPlaying();
-    fn toggleAdvEdit();
-    fn toggleCopyMask0();
-    fn toggleCopyMask1();
-    fn toggleCopyMask2();
-    fn toggleCopyMask3();
-    fn toggleCopyMask4();
-    fn toggleCopyMaskEnable();
-    fn toggleDiskOpScreen();
-    fn toggleInstEditor();
-    fn toggleInstEditorExt();
-    fn togglePasteMask0();
-    fn togglePasteMask1();
-    fn togglePasteMask2();
-    fn togglePasteMask3();
-    fn togglePasteMask4();
-    fn toggleSampleEditor();
-    fn toggleSampleEditorExt();
-    fn toggleTranspMask0();
-    fn toggleTranspMask1();
-    fn toggleTranspMask2();
-    fn toggleTranspMask3();
-    fn toggleTranspMask4();
-    fn toggleTranspose();
-    fn toggleTrimScreen();
-    fn trackTranspAllIns12Dn();
-    fn trackTranspAllIns12Up();
-    fn trackTranspAllInsDn();
-    fn trackTranspAllInsUp();
-    fn trackTranspCurIns12Dn();
-    fn trackTranspCurIns12Up();
-    fn trackTranspCurInsDn();
-    fn trackTranspCurInsUp();
-    fn vibDepthDown();
-    fn vibDepthUp();
-    fn vibSpeedDown();
-    fn vibSpeedUp();
-    fn vibSweepDown();
-    fn vibSweepUp();
-    fn volDown();
-    fn volEnvAdd();
-    fn volEnvDel();
-    fn volEnvRepEDown();
-    fn volEnvRepEUp();
-    fn volEnvRepSDown();
-    fn volEnvRepSUp();
-    fn volEnvSusDown();
-    fn volEnvSusUp();
-    fn volPreDef1();
-    fn volPreDef2();
-    fn volPreDef3();
-    fn volPreDef4();
-    fn volPreDef5();
-    fn volPreDef6();
-    fn volUp();
-    fn xchgInstr();
-    fn xchgSmp();
-    fn zoomOut();
-    fn helpScrollSetPos(pos: u32);
-    fn sbAmp(pos: u32);
-    fn sbAudInputSetPos(pos: u32);
-    fn sbAudOutputSetPos(pos: u32);
-    fn sbDiskOpSetPos(pos: u32);
-    fn sbMIDISens(pos: u32);
-    fn sbMasterVol(pos: u32);
-    fn sbMidiBendPos(pos: u32);
-    fn sbMidiChPos(pos: u32);
-    fn sbMidiInputSetPos(pos: u32);
-    fn sbMidiPrgPos(pos: u32);
-    fn sbPalBPos(pos: u32);
-    fn sbPalContrastPos(pos: u32);
-    fn sbPalGPos(pos: u32);
-    fn sbPalRPos(pos: u32);
-    fn sbPosEdPos(pos: u32);
-    fn sbSmpBankPos(pos: u32);
-    fn scrollSampleData(pos: u32);
-    fn setChannelScrollPos(pos: u32);
-    fn setFadeoutScroll(pos: u32);
-    fn setFinetuneScroll(pos: u32);
-    fn setPanningScroll(pos: u32);
-    fn setVibDepthScroll(pos: u32);
-    fn setVibSpeedScroll(pos: u32);
-    fn setVibSweepScroll(pos: u32);
-    fn setVolumeScroll(pos: u32);
-}
+// the callbacks
 
 /// A caption.
 const fn s(t: &'static CStr) -> *mut c_char {
     t.as_ptr() as *mut c_char
 }
 
-const fn checkbox(x: u16, y: u16, clickAreaWidth: u16, clickAreaHeight: u16, callbackFunc: Option<unsafe extern "C" fn()>) -> CheckBox {
+const fn checkbox(x: u16, y: u16, clickAreaWidth: u16, clickAreaHeight: u16, callbackFunc: Option<unsafe fn()>) -> CheckBox {
     let mut e: CheckBox = unsafe { std::mem::zeroed() };
     e.x = x;
     e.y = y;
@@ -639,10 +267,9 @@ pub(crate) const fn checkBoxes_table() -> [CheckBox; NUM_CHECKBOXES] {
     t
 }
 
-#[no_mangle]
 pub static mut checkBoxes: [CheckBox; NUM_CHECKBOXES] = checkBoxes_table();
 
-const fn radiobutton(x: u16, y: u16, clickAreaWidth: u16, group: u16, callbackFunc: Option<unsafe extern "C" fn()>) -> RadioButton {
+const fn radiobutton(x: u16, y: u16, clickAreaWidth: u16, group: u16, callbackFunc: Option<unsafe fn()>) -> RadioButton {
     let mut e: RadioButton = unsafe { std::mem::zeroed() };
     e.x = x;
     e.y = y;
@@ -759,10 +386,9 @@ pub(crate) const fn radioButtons_table() -> [RadioButton; NUM_RADIOBUTTONS] {
     t
 }
 
-#[no_mangle]
 pub static mut radioButtons: [RadioButton; NUM_RADIOBUTTONS] = radioButtons_table();
 
-const fn pushbutton(x: u16, y: u16, w: u16, h: u16, preDelay: u8, delayFrames: u8, caption: *mut c_char, caption2: *mut c_char, callbackFuncOnDown: Option<unsafe extern "C" fn()>, callbackFuncOnUp: Option<unsafe extern "C" fn()>) -> PushButton {
+const fn pushbutton(x: u16, y: u16, w: u16, h: u16, preDelay: u8, delayFrames: u8, caption: *mut c_char, caption2: *mut c_char, callbackFuncOnDown: Option<unsafe fn()>, callbackFuncOnUp: Option<unsafe fn()>) -> PushButton {
     let mut e: PushButton = unsafe { std::mem::zeroed() };
     e.x = x;
     e.y = y;
@@ -1053,7 +679,7 @@ pub(crate) const fn pushButtons_table() -> [PushButton; NUM_PUSHBUTTONS] {
         // (DISKOP_PARENT_STRING; the drive captions are set at run time)
         t[269] = pushbutton(134, 2, 31, 13, 0, 0, s(c"\x0B"), null_mut(), None, Some(pbDiskOpParent));
         t[270] = pushbutton(134, 16, 31, 12, 0, 0, s(c"\\"), null_mut(), None, Some(pbDiskOpRoot));
-        let drives: [unsafe extern "C" fn(); 8] = [
+        let drives: [unsafe fn(); 8] = [
             pbDiskOpDrive1, pbDiskOpDrive2, pbDiskOpDrive3, pbDiskOpDrive4,
             pbDiskOpDrive5, pbDiskOpDrive6, pbDiskOpDrive7, pbDiskOpDrive8,
         ];
@@ -1078,10 +704,9 @@ pub(crate) const fn pushButtons_table() -> [PushButton; NUM_PUSHBUTTONS] {
     t
 }
 
-#[no_mangle]
 pub static mut pushButtons: [PushButton; NUM_PUSHBUTTONS] = pushButtons_table();
 
-const fn scrollbar(x: u16, y: u16, w: u16, h: u16, kind: u8, thumbType: u8, callbackFunc: Option<unsafe extern "C" fn(pos: u32)>) -> ScrollBar {
+const fn scrollbar(x: u16, y: u16, w: u16, h: u16, kind: u8, thumbType: u8, callbackFunc: Option<unsafe fn(pos: u32)>) -> ScrollBar {
     let mut e: ScrollBar = unsafe { std::mem::zeroed() };
     e.x = x;
     e.y = y;
@@ -1125,7 +750,6 @@ pub(crate) const fn scrollBars_table() -> [ScrollBar; NUM_SCROLLBARS] {
     t
 }
 
-#[no_mangle]
 pub static mut scrollBars: [ScrollBar; NUM_SCROLLBARS] = scrollBars_table();
 
 const fn textbox(x: u16, y: u16, w: u16, h: u8, tx: u8, ty: u8, maxChars: u16, rightMouseButton: bool, changeMouseCursor: bool) -> TextBox {
@@ -1168,5 +792,4 @@ pub(crate) const fn textBoxes_table() -> [TextBox; NUM_TEXTBOXES] {
     t
 }
 
-#[no_mangle]
 pub static mut textBoxes: [TextBox; NUM_TEXTBOXES] = textBoxes_table();

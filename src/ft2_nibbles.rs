@@ -331,8 +331,7 @@ unsafe fn highScoreTextOutClipX(x: u16, y: u16, paletteIndex: u8, shadowPaletteI
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn nibblesHighScore() {
+pub unsafe fn nibblesHighScore() {
     if editor.NI_Play {
         message(c"Nibbles message", c"The highscore table is not available during play.");
         return;
@@ -545,8 +544,7 @@ unsafe fn step_head(p: &mut Coord, dir: i16) {
 }
 
 /// Called every frame while playing.
-#[no_mangle]
-pub unsafe extern "C" fn moveNibblesPlayers() {
+pub unsafe fn moveNibblesPlayers() {
     if ui.sysReqShown {
         return;
     }
@@ -684,8 +682,7 @@ pub unsafe extern "C" fn moveNibblesPlayers() {
     drawScoresLives();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showNibblesScreen() {
+pub unsafe fn showNibblesScreen() {
     if ui.extendedPatternEditor {
         exitPatternEditorExtended();
     }
@@ -752,8 +749,7 @@ pub unsafe extern "C" fn showNibblesScreen() {
     showRadioButtonGroup(RB_GROUP_NIBBLES_DIFFICULTY);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideNibblesScreen() {
+pub unsafe fn hideNibblesScreen() {
     hidePushButton(PB_NIBBLES_PLAY);
     hidePushButton(PB_NIBBLES_HELP);
     hidePushButton(PB_NIBBLES_HIGHS);
@@ -769,16 +765,14 @@ pub unsafe extern "C" fn hideNibblesScreen() {
     ui.nibblesShown = false;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn exitNibblesScreen() {
+pub unsafe fn exitNibblesScreen() {
     hideNibblesScreen();
     showTopScreen(RESTORE_SCREENS);
 }
 
 // PUSH BUTTONS
 
-#[no_mangle]
-pub unsafe extern "C" fn nibblesPlay() {
+pub unsafe fn nibblesPlay() {
     if editor.NI_Play
         && okBox(2, c"Nibbles request".as_ptr(), c"Restart current game of Nibbles?".as_ptr(), None) != 1
     {
@@ -810,8 +804,7 @@ pub unsafe extern "C" fn nibblesPlay() {
     newNibblesGame();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn nibblesHelp() {
+pub unsafe fn nibblesHelp() {
     if editor.NI_Play {
         message(c"System message", c"Help is not available during play.");
         return;
@@ -832,8 +825,7 @@ unsafe fn ask_quit() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn nibblesExit() {
+pub unsafe fn nibblesExit() {
     if editor.NI_Play {
         ask_quit();
         return;
@@ -844,53 +836,45 @@ pub unsafe extern "C" fn nibblesExit() {
 
 // RADIO BUTTONS
 
-#[no_mangle]
-pub unsafe extern "C" fn nibblesSet1Player() {
+pub unsafe fn nibblesSet1Player() {
     config.NI_NumPlayers = 0;
     checkRadioButton(RB_NIBBLES_1PLAYER);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn nibblesSet2Players() {
+pub unsafe fn nibblesSet2Players() {
     config.NI_NumPlayers = 1;
     checkRadioButton(RB_NIBBLES_2PLAYERS);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn nibblesSetNovice() {
+pub unsafe fn nibblesSetNovice() {
     config.NI_Speed = 0;
     checkRadioButton(RB_NIBBLES_NOVICE);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn nibblesSetAverage() {
+pub unsafe fn nibblesSetAverage() {
     config.NI_Speed = 1;
     checkRadioButton(RB_NIBBLES_AVERAGE);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn nibblesSetPro() {
+pub unsafe fn nibblesSetPro() {
     config.NI_Speed = 2;
     checkRadioButton(RB_NIBBLES_PRO);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn nibblesSetTriton() {
+pub unsafe fn nibblesSetTriton() {
     config.NI_Speed = 3;
     checkRadioButton(RB_NIBBLES_TRITON);
 }
 
 // CHECK BOXES
 
-#[no_mangle]
-pub unsafe extern "C" fn nibblesToggleSurround() {
+pub unsafe fn nibblesToggleSurround() {
     config.NI_Surround ^= 1;
     checkBoxes[CB_NIBBLES_SURROUND as usize].checked = config.NI_Surround != 0;
     showCheckBox(CB_NIBBLES_SURROUND);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn nibblesToggleGrid() {
+pub unsafe fn nibblesToggleGrid() {
     config.NI_Grid ^= 1;
     checkBoxes[CB_NIBBLES_GRID as usize].checked = config.NI_Grid != 0;
     showCheckBox(CB_NIBBLES_GRID);
@@ -900,8 +884,7 @@ pub unsafe extern "C" fn nibblesToggleGrid() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn nibblesToggleWrap() {
+pub unsafe fn nibblesToggleWrap() {
     config.NI_Wrap ^= 1;
     checkBoxes[CB_NIBBLES_WRAP as usize].checked = config.NI_Wrap != 0;
     showCheckBox(CB_NIBBLES_WRAP);
@@ -909,8 +892,7 @@ pub unsafe extern "C" fn nibblesToggleWrap() {
 
 // GLOBAL FUNCTIONS
 
-#[no_mangle]
-pub unsafe extern "C" fn nibblesKeyAdministrator(scancode: c_int) {
+pub unsafe fn nibblesKeyAdministrator(scancode: c_int) {
     match scancode {
         SDL_SCANCODE_ESCAPE => ask_quit(),
 
@@ -933,8 +915,7 @@ pub unsafe extern "C" fn nibblesKeyAdministrator(scancode: c_int) {
 /// The cheat codes, typed while holding left Shift+Ctrl+Alt: "skip" during
 /// a game (next level), "triton" otherwise (eternal lives on/off). Returns
 /// true while those are held (no other key handling).
-#[no_mangle]
-pub unsafe extern "C" fn testNibblesCheatCodes(keycode: i32) -> bool {
+pub unsafe fn testNibblesCheatCodes(keycode: i32) -> bool {
     if !(keyb.leftShiftPressed && keyb.leftCtrlPressed && keyb.leftAltPressed) {
         return false; // SHIFT+CTRL+ALT not held down, test other keys
     }
@@ -968,7 +949,6 @@ pub unsafe extern "C" fn testNibblesCheatCodes(keycode: i32) -> bool {
     true // SHIFT+CTRL+ALT held down, don't test other keys
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbNibbles() {
+pub unsafe fn pbNibbles() {
     showNibblesScreen();
 }

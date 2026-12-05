@@ -47,26 +47,20 @@ pub fn tables() -> &'static SincTables {
     })
 }
 
-#[no_mangle]
-pub extern "C" fn setupWindowedSincTables() -> bool {
+pub fn setupWindowedSincTables() -> bool {
     tables();
     true
 }
 
 /// The tables live for the whole program (voices may still point into them).
-#[no_mangle]
-pub extern "C" fn freeWindowedSincTables() {}
-
-extern "C" {
-}
+pub fn freeWindowedSincTables() {}
 
 /// Pick the kernel for the voice's resampling ratio (wider anti-aliasing
 /// cutoff as the ratio grows).
 ///
 /// # Safety
 /// `v` must point to a valid `voice_t`.
-#[no_mangle]
-pub unsafe extern "C" fn setWindowedSincIntrpTable(v: *mut Voice) {
+pub unsafe fn setWindowedSincIntrpTable(v: *mut Voice) {
     let t = tables();
     let luts = if config.interpolation == INTERPOLATION_SINC16 { &t.sinc16 } else { &t.sinc8 };
 

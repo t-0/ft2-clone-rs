@@ -17,6 +17,7 @@ use crate::ft2_replayer::{instr, setSongModifiedFlag, song};
 use crate::ft2_structs::{editor, ui};
 use crate::ft2_unicode::{cp850ToUtf8, utf8ToCp850};
 use crate::ft2_video::{hideSprite, toggleFullscreen, updateWindowTitle, video, PAL_TEXTMRK, SPRITE_TEXT_CURSOR};
+use crate::ft2_diskop::{getDiskOpItem, updateCurrSongFilename};
 
 /// `NUM_TEXTBOXES` (ft2_textboxes.h)
 pub const NUM_TEXTBOXES: usize = 21;
@@ -65,7 +66,6 @@ pub struct TextBox {
 pub use super::tables::textBoxes;
 
 extern "C" {
-
     fn SDL_SetClipboardText(text: *const c_char) -> i32;
     fn SDL_HasClipboardText() -> bool;
     fn SDL_GetClipboardText() -> *mut c_char;
@@ -73,11 +73,6 @@ extern "C" {
     fn SDL_StartTextInput();
     fn SDL_StopTextInput();
     fn free(p: *mut c_void);
-
-
-    // not ported yet
-    fn getDiskOpItem() -> u8;
-    fn updateCurrSongFilename();
 }
 
 // text marking: character positions (equal: nothing marked)
@@ -137,8 +132,7 @@ unsafe fn setSongModifiedFlagIfNeeded() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn textIsMarked() -> bool {
+pub unsafe fn textIsMarked() -> bool {
     markX1 != markX2
 }
 
@@ -312,8 +306,7 @@ unsafe fn pasteText(t: *mut TextBox) {
     setSongModifiedFlagIfNeeded();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn exitTextEditing() {
+pub unsafe fn exitTextEditing() {
     if !editor.editTextFlag {
         return;
     }
@@ -346,13 +339,11 @@ unsafe fn cursorPosToX(t: *const TextBox) -> i16 {
     x as i16
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn getTextCursorX(t: *mut TextBox) -> i16 {
+pub unsafe fn getTextCursorX(t: *mut TextBox) -> i16 {
     ((*t).x as i32 + (*t).tx as i32 + cursorPosToX(t) as i32) as i16
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn getTextCursorY(t: *mut TextBox) -> i16 {
+pub unsafe fn getTextCursorY(t: *mut TextBox) -> i16 {
     ((*t).y as i32 + (*t).ty as i32) as i16
 }
 
@@ -451,8 +442,7 @@ unsafe fn textOutBuf(dstBuffer: *mut u8, dstWidth: u32, paletteIndex: u8, mut te
 }
 
 /// A lot of filling here, but text boxes are small, so no problem.
-#[no_mangle]
-pub unsafe extern "C" fn drawTextBox(textBoxID: u16) {
+pub unsafe fn drawTextBox(textBoxID: u16) {
     let Some(t) = tb(textBoxID as i32) else { return };
     if !(*t).visible || (*t).renderBuf.is_null() {
         return;
@@ -509,15 +499,13 @@ pub unsafe extern "C" fn drawTextBox(textBoxID: u16) {
     blitClipX(dx, dy, src, (*t).renderBufW, (*t).renderBufH, (*t).renderW);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showTextBox(textBoxID: u16) {
+pub unsafe fn showTextBox(textBoxID: u16) {
     if let Some(t) = tb(textBoxID as i32) {
         (*t).visible = true;
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideTextBox(textBoxID: u16) {
+pub unsafe fn hideTextBox(textBoxID: u16) {
     if let Some(t) = tb(textBoxID as i32) {
         hideSprite(SPRITE_TEXT_CURSOR);
         (*t).visible = false;
@@ -568,8 +556,7 @@ unsafe fn setMarkX2ToMouseX(t: *mut TextBox) {
     editor.textCursorBlinkCounter = 0;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn handleTextBoxWhileMouseDown() {
+pub unsafe fn handleTextBoxWhileMouseDown() {
     let id = mouse.lastUsedObjectID;
     let Some(t) = tb(id as i32) else { return };
     if !(*t).visible {
@@ -584,8 +571,7 @@ pub unsafe extern "C" fn handleTextBoxWhileMouseDown() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn testTextBoxMouseDown() -> bool {
+pub unsafe fn testTextBoxMouseDown() -> bool {
     oldMouseX = mouse.x;
     oldCursorPos = 0;
 
@@ -634,8 +620,7 @@ pub unsafe extern "C" fn testTextBoxMouseDown() -> bool {
     false
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn updateTextBoxPointers() {
+pub unsafe fn updateTextBoxPointers() {
     let curIns = instr[editor.curInstr as usize];
 
     // instrument names
@@ -657,8 +642,7 @@ pub unsafe extern "C" fn updateTextBoxPointers() {
     textBoxes[TB_SONG_NAME as usize].textPtr = song.name.as_mut_ptr();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setupInitialTextBoxPointers() {
+pub unsafe fn setupInitialTextBoxPointers() {
     for (i, id) in [
         TB_CONF_DEF_MODS_DIR,
         TB_CONF_DEF_INSTRS_DIR,
@@ -681,8 +665,7 @@ pub unsafe extern "C" fn setupInitialTextBoxPointers() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setTextCursorToEnd(t: *mut TextBox) {
+pub unsafe fn setTextCursorToEnd(t: *mut TextBox) {
     // number of characters and the full text width
     let mut numChars: u16 = 0;
     let mut textWidth: u32 = 0;
@@ -717,8 +700,7 @@ pub unsafe extern "C" fn setTextCursorToEnd(t: *mut TextBox) {
     editor.textCursorBlinkCounter = 0;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn handleTextEditControl(keycode: i32) {
+pub unsafe fn handleTextEditControl(keycode: i32) {
     let id = mouse.lastEditBox;
     let Some(t) = tb(id as i32) else { return };
     let draw = || drawTextBox(id as u16);
@@ -909,8 +891,7 @@ pub unsafe extern "C" fn handleTextEditControl(keycode: i32) {
 /// ä Ä å Å ö Ö æ Æ ø Ø
 const NORDIC_CHARS: [i8; 10] = [-124, -108, -122, -114, -103, -113, -101, -99, -111, -110];
 
-#[no_mangle]
-pub unsafe extern "C" fn handleTextEditInputChar(textChar: c_char) {
+pub unsafe fn handleTextEditInputChar(textChar: c_char) {
     let id = mouse.lastEditBox;
     let Some(t) = tb(id as i32) else { return };
     if (*t).textPtr.is_null() {
@@ -979,8 +960,7 @@ unsafe fn moveTextCursorRight(i: i16, updateTextBox: bool) {
 }
 
 /// Frees the render buffers (entry 0 belongs to the system request's inputBox()).
-#[no_mangle]
-pub unsafe extern "C" fn freeTextBoxes() {
+pub unsafe fn freeTextBoxes() {
     for t in textBoxes.iter_mut().skip(1) {
         if !t.renderBuf.is_null() {
             free(t.renderBuf as *mut c_void);

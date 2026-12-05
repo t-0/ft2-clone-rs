@@ -31,6 +31,7 @@ use crate::widgets::radiobuttons::{
 use crate::widgets::scrollbars::{scrollBarScrollDown, scrollBarScrollUp, setScrollBarEnd, setScrollBarPos, DISKOP_ENTRY_NUM, SB_DISKOP_LIST};
 use crate::widgets::sysreqs::{inputBox, okBox, okBoxThreadSafe};
 use crate::widgets::textboxes::{drawTextBox, hideTextBox, showTextBox, textBoxes, TB_DISKOP_FILENAME};
+use crate::ft2_wav_renderer::showWavRenderer;
 
 pub const DISKOP_ITEM_MODULE: u8 = 0;
 pub const DISKOP_ITEM_INSTR: u8 = 1;
@@ -110,27 +111,12 @@ extern "C" {
     fn malloc(size: usize) -> *mut c_void;
     fn free(p: *mut c_void);
     fn strlen(s: *const c_char) -> usize;
-
-    // not ported yet
-    fn showWavRenderer();
 }
 
 use crate::ft2_unicode::cp850ToUtf8;
-#[cfg(not(windows))]
-use crate::ft2_unicode::utf8ToCp850 as unicharToCp850;
+pub(crate) use crate::ft2_unicode::{cp850ToUnichar, unicharToCp850};
 use crate::ft2_inst_ed::{loadInstr, saveInstr};
 use crate::widgets::sysreqs::showErrorMsg;
-#[cfg(windows)]
-extern "C" {
-    fn unicharToCp850(src: *const Unichar, removeIllegalChars: bool) -> *mut c_char;
-    pub(crate) fn cp850ToUnichar(src: *const c_char) -> *mut Unichar;
-}
-/// `cp850ToUnichar()` (a macro for cp850ToUtf8 in the C, except on Windows)
-#[cfg(not(windows))]
-pub(crate) unsafe fn cp850ToUnichar(src: *const c_char) -> *mut Unichar {
-    cp850ToUtf8(src)
-}
-
 /// One directory entry.
 struct DirRec {
     nameU: Vec<Unichar>, // (NUL-terminated)
@@ -298,8 +284,7 @@ unsafe fn message(text: &CStr) {
 /*                                 HELPERS                                 */
 /* ----------------------------------------------------------------------- */
 
-#[no_mangle]
-pub unsafe extern "C" fn setupExecutablePath() -> bool {
+pub unsafe fn setupExecutablePath() -> bool {
     editor.binaryPathU = malloc((path_max() + 1) * std::mem::size_of::<Unichar>()) as *mut Unichar;
     if editor.binaryPathU.is_null() {
         showErrorMsg(c"Not enough memory!");
@@ -312,8 +297,7 @@ pub unsafe extern "C" fn setupExecutablePath() -> bool {
 }
 
 /// File size, 0 if it can't be read, or -1 if over 2GB.
-#[no_mangle]
-pub unsafe extern "C" fn getFileSize(fileNameU: *mut Unichar) -> i32 {
+pub unsafe fn getFileSize(fileNameU: *mut Unichar) -> i32 {
     let Ok(m) = std::fs::metadata(upath(ustr(fileNameU))) else { return 0 };
     let fSize = m.len() as i64;
     if fSize > i32::MAX as i64 {
@@ -323,39 +307,32 @@ pub unsafe extern "C" fn getFileSize(fileNameU: *mut Unichar) -> i32 {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn getDiskOpItem() -> u8 {
+pub unsafe fn getDiskOpItem() -> u8 {
     FReq_Item
 }
 
 /// The song's file name in UTF-8, for the window title.
-#[no_mangle]
-pub unsafe extern "C" fn getCurrSongFilename() -> *mut c_char {
+pub unsafe fn getCurrSongFilename() -> *mut c_char {
     modTmpFNameUTF8
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn getDiskOpFilename() -> *mut c_char {
+pub unsafe fn getDiskOpFilename() -> *mut c_char {
     FReq_FileName
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn getDiskOpCurPath() -> *const Unichar {
+pub unsafe fn getDiskOpCurPath() -> *const Unichar {
     FReq_CurPathU
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn getDiskOpModPath() -> *const Unichar {
+pub unsafe fn getDiskOpModPath() -> *const Unichar {
     FReq_ModCurPathU
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn getDiskOpSmpPath() -> *const Unichar {
+pub unsafe fn getDiskOpSmpPath() -> *const Unichar {
     FReq_SmpCurPathU
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn updateCurrSongFilename() {
+pub unsafe fn updateCurrSongFilename() {
     if !modTmpFNameUTF8.is_null() {
         free(modTmpFNameUTF8 as *mut c_void);
         modTmpFNameUTF8 = null_mut();
@@ -417,8 +394,7 @@ unsafe fn free_and_null<T>(p: &mut *mut T) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn freeDiskOp() {
+pub unsafe fn freeDiskOp() {
     free_and_null(&mut editor.tmpFilenameU);
     free_and_null(&mut editor.tmpInstrFilenameU);
     free_and_null(&mut modTmpFName);
@@ -437,15 +413,13 @@ pub unsafe extern "C" fn freeDiskOp() {
     freeDirRecBuffer();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn resetDiskOpModuleFilename() {
+pub unsafe fn resetDiskOpModuleFilename() {
     set_cstr(modTmpFName, b"untitled.xm");
     updateCurrSongFilename(); // for window title
     updateWindowTitle(true);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setupDiskOp() -> bool {
+pub unsafe fn setupDiskOp() -> bool {
     let n = path_max() + 1;
     modTmpFName = malloc_str(n);
     insTmpFName = malloc_str(n);
@@ -502,8 +476,7 @@ pub unsafe extern "C" fn setupDiskOp() -> bool {
 }
 
 /// Byte offset of the file extension (the last '.', not at index 0), or -1.
-#[no_mangle]
-pub unsafe extern "C" fn getExtOffset(s: *mut c_char, stringLen: i32) -> i32 {
+pub unsafe fn getExtOffset(s: *mut c_char, stringLen: i32) -> i32 {
     if s.is_null() || stringLen < 1 {
         return -1;
     }
@@ -535,8 +508,7 @@ unsafe fn removeQuestionmarksFromString(s: *mut c_char) {
 /* ----------------------------------------------------------------------- */
 
 /// Does the file (CP850 name, relative to the current directory) exist?
-#[no_mangle]
-pub unsafe extern "C" fn fileExistsAnsi(str: *mut c_char) -> bool {
+pub unsafe fn fileExistsAnsi(str: *mut c_char) -> bool {
     let strU = cp850ToUnichar(str);
     if strU.is_null() {
         return false;
@@ -770,8 +742,7 @@ mod drives {
 macro_rules! drive_buttons {
     ($($name:ident = $n:expr),*) => {
         $(
-            #[no_mangle]
-            pub unsafe extern "C" fn $name() {
+            pub unsafe fn $name() {
                 drives::openDrive($n);
             }
         )*
@@ -791,8 +762,7 @@ unsafe fn openDirectory(strU: &[Unichar]) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn diskOpGoParent() -> bool {
+pub unsafe fn diskOpGoParent() -> bool {
     if chdir_units(&[b'.' as Unichar, b'.' as Unichar]) {
         editor.diskOpReadDir = true;
         FReq_EntrySelected = -1;
@@ -824,8 +794,7 @@ unsafe fn getFilenameFromPath(p: *mut c_char) -> *mut c_char {
 }
 
 /// Turns characters the OS might not accept in a file name into spaces (in place).
-#[no_mangle]
-pub unsafe extern "C" fn sanitizeFilename(src: *const c_char) {
+pub unsafe fn sanitizeFilename(src: *const c_char) {
     // some of these are legal on GNU/Linux and macOS, but whatever...
     if src.is_null() || *src == 0 {
         return;
@@ -841,8 +810,7 @@ pub unsafe extern "C" fn sanitizeFilename(src: *const c_char) {
 }
 
 /// Sets an item's file name from a path (e.g. after loading something).
-#[no_mangle]
-pub unsafe extern "C" fn diskOpSetFilename(type_: u8, pathU: *mut Unichar) {
+pub unsafe fn diskOpSetFilename(type_: u8, pathU: *mut Unichar) {
     let ansiPath = unicharToCp850(pathU, true);
     if ansiPath.is_null() {
         return;
@@ -966,8 +934,7 @@ unsafe fn removeFilenameExt(name: *mut c_char) {
 }
 
 /// Replaces the file name's extension (`ext` includes the dot).
-#[no_mangle]
-pub unsafe extern "C" fn changeFilenameExt(name: *mut c_char, ext: *mut c_char, nameMaxLen: i32) {
+pub unsafe fn changeFilenameExt(name: *mut c_char, ext: *mut c_char, nameMaxLen: i32) {
     if name.is_null() || *name == 0 || ext.is_null() {
         return;
     }
@@ -991,14 +958,12 @@ pub unsafe extern "C" fn changeFilenameExt(name: *mut c_char, ext: *mut c_char, 
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn diskOpChangeFilenameExt(ext: *mut c_char) {
+pub unsafe fn diskOpChangeFilenameExt(ext: *mut c_char) {
     changeFilenameExt(FReq_FileName, ext, path_max() as i32);
 }
 
 /// Shortens an entry name in place with ".." so it fits the file list.
-#[no_mangle]
-pub unsafe extern "C" fn trimEntryName(name: *mut c_char, isDir: bool) {
+pub unsafe fn trimEntryName(name: *mut c_char, isDir: bool) {
     let mut j = strlen(name) as i32;
     let extOffset = getExtOffset(name, j);
     j -= 1;
@@ -1043,8 +1008,7 @@ pub unsafe extern "C" fn trimEntryName(name: *mut c_char, isDir: bool) {
 }
 
 /// `Overwrite file "<name>"?` into `buffer` (name shortened to fit).
-#[no_mangle]
-pub unsafe extern "C" fn createFileOverwriteText(filename: *mut c_char, buffer: *mut c_char) {
+pub unsafe fn createFileOverwriteText(filename: *mut c_char, buffer: *mut c_char) {
     let mut nameTmp = [0 as c_char; 128];
 
     // read entry name to a small buffer
@@ -1146,8 +1110,7 @@ unsafe fn diskOpSave(checkOverwrite: bool) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbDiskOpSave() {
+pub unsafe fn pbDiskOpSave() {
     diskOpSave(config.cfg_OverwriteWarning != 0); // check if about to overwrite
 }
 
@@ -1258,8 +1221,7 @@ unsafe fn fileListPressed(index: i32) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn testDiskOpMouseDown(mouseHeldDown: bool) -> bool {
+pub unsafe fn testDiskOpMouseDown(mouseHeldDown: bool) -> bool {
     if !ui.diskOpShown || FReq_FileCount() == 0 {
         return false;
     }
@@ -1315,8 +1277,7 @@ pub unsafe extern "C" fn testDiskOpMouseDown(mouseHeldDown: bool) -> bool {
     true
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn testDiskOpMouseRelease() {
+pub unsafe fn testDiskOpMouseRelease() {
     if ui.diskOpShown && FReq_EntrySelected != -1 {
         if mouse.x >= 169 && mouse.x <= 329 && mouse.y >= 4 && mouse.y <= 168 {
             fileListPressed((mouse.y - 4) / (FONT1_CHAR_H as i32 + 1));
@@ -1699,8 +1660,7 @@ unsafe fn displayCurrPath() {
     free(asciiPath as *mut c_void);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn diskOp_DrawFilelist() {
+pub unsafe fn diskOp_DrawFilelist() {
     clearRect(FILENAME_TEXT_X - 1, 4, 162, 164);
 
     if FReq_FileCount() == 0 {
@@ -1751,8 +1711,7 @@ pub unsafe extern "C" fn diskOp_DrawFilelist() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn diskOp_DrawDirectory() {
+pub unsafe fn diskOp_DrawDirectory() {
     drawTextBox(TB_DISKOP_FILENAME as u16);
 
     displayCurrPath();
@@ -1801,8 +1760,7 @@ unsafe fn diskOp_ReadDirectory() {
     setMouseBusy(false);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn diskOp_StartDirReadThread() {
+pub unsafe fn diskOp_StartDirReadThread() {
     std::ptr::write_volatile(addr_of_mut!(editor.diskOpReadDone), false);
 
     mouseAnimOn();
@@ -2012,8 +1970,7 @@ unsafe fn drawDiskOpScreen() {
     diskOp_DrawDirectory();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showDiskOpScreen() {
+pub unsafe fn showDiskOpScreen() {
     // if first time opening Disk Op., set initial directory
     if firstTimeOpeningDiskOp {
         // first test if we can change the dir to the one stored in the config (if present)
@@ -2059,8 +2016,7 @@ pub unsafe extern "C" fn showDiskOpScreen() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideDiskOpScreen() {
+pub unsafe fn hideDiskOpScreen() {
     #[cfg(windows)]
     for i in 0..drives::DISKOP_MAX_DRIVE_BUTTONS {
         hidePushButton(drives::pb_drive1() + i);
@@ -2082,15 +2038,13 @@ pub unsafe extern "C" fn hideDiskOpScreen() {
     ui.diskOpShown = false;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn exitDiskOpScreen() {
+pub unsafe fn exitDiskOpScreen() {
     hideDiskOpScreen();
     ui.oldTopLeftScreen = 0; // disk op. ignores previously opened top screens
     showTopScreen(RESTORE_SCREENS);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn toggleDiskOpScreen() {
+pub unsafe fn toggleDiskOpScreen() {
     if ui.diskOpShown {
         exitDiskOpScreen();
     } else {
@@ -2098,59 +2052,50 @@ pub unsafe extern "C" fn toggleDiskOpScreen() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sbDiskOpSetPos(pos: u32) {
+pub unsafe fn sbDiskOpSetPos(pos: u32) {
     if pos as i32 != FReq_DirPos && FReq_FileCount() > DISKOP_ENTRY_NUM as i32 {
         FReq_DirPos = pos as i32;
         diskOp_DrawFilelist();
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbDiskOpListUp() {
+pub unsafe fn pbDiskOpListUp() {
     if FReq_DirPos > 0 && FReq_FileCount() > DISKOP_ENTRY_NUM as i32 {
         scrollBarScrollUp(SB_DISKOP_LIST, 1);
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbDiskOpListDown() {
+pub unsafe fn pbDiskOpListDown() {
     if FReq_DirPos < FReq_FileCount() - DISKOP_ENTRY_NUM as i32 && FReq_FileCount() > DISKOP_ENTRY_NUM as i32 {
         scrollBarScrollDown(SB_DISKOP_LIST, 1);
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbDiskOpParent() {
+pub unsafe fn pbDiskOpParent() {
     diskOpGoParent();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbDiskOpRoot() {
+pub unsafe fn pbDiskOpRoot() {
     #[cfg(windows)]
     openDirectory(&[b'\\' as Unichar]);
     #[cfg(not(windows))]
     openDirectory(&[b'/' as Unichar]);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbDiskOpAllFiles() {
+pub unsafe fn cbDiskOpAllFiles() {
     FReq_ShowAllFiles ^= true;
     editor.diskOpReadDir = true; // refresh dir
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbDiskOpDelete() {
+pub unsafe fn pbDiskOpDelete() {
     setMouseMode(MOUSE_MODE_DELETE as u8);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbDiskOpRename() {
+pub unsafe fn pbDiskOpRename() {
     setMouseMode(MOUSE_MODE_RENAME as u8);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbDiskOpMakeDir() {
+pub unsafe fn pbDiskOpMakeDir() {
     *FReq_NameTemp = 0;
     if inputBox(1, c"Enter directory name:".as_ptr(), FReq_NameTemp, path_max() as u16) == 1 {
         if *FReq_NameTemp == 0 {
@@ -2166,15 +2111,13 @@ pub unsafe extern "C" fn pbDiskOpMakeDir() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbDiskOpRefresh() {
+pub unsafe fn pbDiskOpRefresh() {
     editor.diskOpReadDir = true; // refresh dir
     #[cfg(windows)]
     drives::setupDiskOpDrives();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbDiskOpSetPath() {
+pub unsafe fn pbDiskOpSetPath() {
     *FReq_NameTemp = 0;
     if inputBox(1, c"Enter new directory path:".as_ptr(), FReq_NameTemp, path_max() as u16) == 1 {
         if *FReq_NameTemp == 0 {
@@ -2197,8 +2140,7 @@ pub unsafe extern "C" fn pbDiskOpSetPath() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbDiskOpExit() {
+pub unsafe fn pbDiskOpExit() {
     exitDiskOpScreen();
 }
 
@@ -2207,28 +2149,23 @@ unsafe fn rb_item(rb: u16, item: u8) {
     setDiskOpItem(item);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbDiskOpModule() {
+pub unsafe fn rbDiskOpModule() {
     rb_item(RB_DISKOP_MODULE, DISKOP_ITEM_MODULE);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbDiskOpInstr() {
+pub unsafe fn rbDiskOpInstr() {
     rb_item(RB_DISKOP_INSTR, DISKOP_ITEM_INSTR);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbDiskOpSample() {
+pub unsafe fn rbDiskOpSample() {
     rb_item(RB_DISKOP_SAMPLE, DISKOP_ITEM_SAMPLE);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbDiskOpPattern() {
+pub unsafe fn rbDiskOpPattern() {
     rb_item(RB_DISKOP_PATTERN, DISKOP_ITEM_PATTERN);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbDiskOpTrack() {
+pub unsafe fn rbDiskOpTrack() {
     rb_item(RB_DISKOP_TRACK, DISKOP_ITEM_TRACK);
 }
 
@@ -2249,18 +2186,15 @@ unsafe fn mod_save_mode(mode: u8, rb: u16, e: &CStr) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbDiskOpModSaveMod() {
+pub unsafe fn rbDiskOpModSaveMod() {
     mod_save_mode(MOD_SAVE_MODE_MOD, RB_DISKOP_MOD_SAVEAS_MOD, c".mod");
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbDiskOpModSaveXm() {
+pub unsafe fn rbDiskOpModSaveXm() {
     mod_save_mode(MOD_SAVE_MODE_XM, RB_DISKOP_MOD_SAVEAS_XM, c".xm");
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbDiskOpModSaveWav() {
+pub unsafe fn rbDiskOpModSaveWav() {
     mod_save_mode(MOD_SAVE_MODE_WAV, RB_DISKOP_MOD_SAVEAS_WAV, c".wav");
 }
 
@@ -2270,17 +2204,14 @@ unsafe fn smp_save_mode(mode: u8, rb: u16, e: &CStr) {
     ext(e);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbDiskOpSmpSaveRaw() {
+pub unsafe fn rbDiskOpSmpSaveRaw() {
     smp_save_mode(SMP_SAVE_MODE_RAW, RB_DISKOP_SMP_SAVEAS_RAW, c".raw");
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbDiskOpSmpSaveIff() {
+pub unsafe fn rbDiskOpSmpSaveIff() {
     smp_save_mode(SMP_SAVE_MODE_IFF, RB_DISKOP_SMP_SAVEAS_IFF, c".iff");
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbDiskOpSmpSaveWav() {
+pub unsafe fn rbDiskOpSmpSaveWav() {
     smp_save_mode(SMP_SAVE_MODE_WAV, RB_DISKOP_SMP_SAVEAS_WAV, c".wav");
 }

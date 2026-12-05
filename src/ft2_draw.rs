@@ -110,40 +110,28 @@ unsafe fn draw_glyph(mut src: *const u8, src_pitch: usize, mut dst: *mut u32, w:
 // TEXT ROUTINES
 
 /// Full pixel width of a char/glyph.
-#[no_mangle]
-pub extern "C" fn charWidth(ch: c_char) -> u8 {
+pub fn charWidth(ch: c_char) -> u8 {
     font1Widths[(ch as u8 & 0x7F) as usize]
 }
 
 /// Full pixel width of a char/glyph (big font).
-#[no_mangle]
-pub extern "C" fn charWidth16(ch: c_char) -> u8 {
+pub fn charWidth16(ch: c_char) -> u8 {
     font2Widths[(ch as u8 & 0x7F) as usize]
 }
 
 /// Full pixel width of a text string (without the spacer after the last glyph).
-#[no_mangle]
-pub unsafe extern "C" fn textWidth(textPtr: *const c_char) -> u16 {
+pub unsafe fn textWidth(textPtr: *const c_char) -> u16 {
     let w = c_chars(textPtr).fold(0u16, |w, c| w.wrapping_add(charWidth(c) as u16));
     w.saturating_sub(1)
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn textNWidth(textPtr: *const c_char, length: i32) -> u16 {
+pub unsafe fn textNWidth(textPtr: *const c_char, length: i32) -> u16 {
     let w = c_chars(textPtr).take(length.max(0) as usize).fold(0u16, |w, c| w.wrapping_add(charWidth(c) as u16));
     w.saturating_sub(1)
 }
 
-/// Full pixel width of a text string "in the big font".
-/// (sic: like the C, this uses the normal font's widths)
-#[no_mangle]
-pub unsafe extern "C" fn textWidth16(textPtr: *const c_char) -> u16 {
-    textWidth(textPtr)
-}
-
 /// Tiny font (A..Z/a..z and 0..9; other chars leave a gap).
-#[no_mangle]
-pub unsafe extern "C" fn textOutTiny(xPos: i32, yPos: i32, str: *mut c_char, color: u32) {
+pub unsafe fn textOutTiny(xPos: i32, yPos: i32, str: *mut c_char, color: u32) {
     let mut dst = ft2_videoFrameBufferPtr().wrapping_offset(yPos as isize * SCREEN_W as isize + xPos as isize);
     for chr in c_chars(str) {
         let c = chr as u8;
@@ -162,8 +150,7 @@ pub unsafe extern "C" fn textOutTiny(xPos: i32, yPos: i32, str: *mut c_char, col
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn textOutTinyOutline(xPos: i32, yPos: i32, str: *mut c_char) {
+pub unsafe fn textOutTinyOutline(xPos: i32, yPos: i32, str: *mut c_char) {
     let bg = pal(PAL_BCKGRND);
     let fg = pal(PAL_FORGRND);
 
@@ -175,16 +162,14 @@ pub unsafe extern "C" fn textOutTinyOutline(xPos: i32, yPos: i32, str: *mut c_ch
     textOutTiny(xPos, yPos, str, fg);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn charOut(xPos: u16, yPos: u16, paletteIndex: u8, chr: c_char) {
+pub unsafe fn charOut(xPos: u16, yPos: u16, paletteIndex: u8, chr: c_char) {
     let Some(g) = glyph(chr) else { return };
     let src = bmp.font1.add(g * FONT1_CHAR_W);
     draw_glyph(src, FONT1_WIDTH, pixel_ptr(xPos as usize, yPos as usize), FONT1_CHAR_W, FONT1_CHAR_H, pal(paletteIndex));
 }
 
 /// Opaque char (background color behind the glyph), 7 pixels wide.
-#[no_mangle]
-pub unsafe extern "C" fn charOutBg(xPos: u16, yPos: u16, fgPalette: u8, bgPalette: u8, chr: c_char) {
+pub unsafe fn charOutBg(xPos: u16, yPos: u16, fgPalette: u8, bgPalette: u8, chr: c_char) {
     let Some(g) = glyph(chr) else { return };
     let (fg, bg) = (pal(fgPalette), pal(bgPalette));
     let mut src = bmp.font1.add(g * FONT1_CHAR_W);
@@ -199,8 +184,7 @@ pub unsafe extern "C" fn charOutBg(xPos: u16, yPos: u16, fgPalette: u8, bgPalett
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn charOutOutlined(x: u16, y: u16, paletteIndex: u8, chr: c_char) {
+pub unsafe fn charOutOutlined(x: u16, y: u16, paletteIndex: u8, chr: c_char) {
     charOut(x.wrapping_sub(1), y, PAL_BCKGRND, chr);
     charOut(x.wrapping_add(1), y, PAL_BCKGRND, chr);
     charOut(x, y.wrapping_sub(1), PAL_BCKGRND, chr);
@@ -226,8 +210,7 @@ unsafe fn glyph_shadow(src: *const u8, src_pitch: usize, dst: *mut u32, w: usize
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn charOutShadow(xPos: u16, yPos: u16, paletteIndex: u8, shadowPaletteIndex: u8, chr: c_char) {
+pub unsafe fn charOutShadow(xPos: u16, yPos: u16, paletteIndex: u8, shadowPaletteIndex: u8, chr: c_char) {
     let Some(g) = glyph(chr) else { return };
     glyph_shadow(
         bmp.font1.add(g * FONT1_CHAR_W),
@@ -240,8 +223,7 @@ pub unsafe extern "C" fn charOutShadow(xPos: u16, yPos: u16, paletteIndex: u8, s
     );
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn charOutClipX(xPos: u16, yPos: u16, paletteIndex: u8, chr: c_char, clipX: u16) {
+pub unsafe fn charOutClipX(xPos: u16, yPos: u16, paletteIndex: u8, chr: c_char, clipX: u16) {
     if xPos > clipX {
         return;
     }
@@ -256,8 +238,7 @@ pub unsafe extern "C" fn charOutClipX(xPos: u16, yPos: u16, paletteIndex: u8, ch
     draw_glyph(src, FONT1_WIDTH, pixel_ptr(xPos as usize, yPos as usize), width.max(0) as usize, FONT1_CHAR_H, pal(paletteIndex));
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn bigCharOut(xPos: u16, yPos: u16, paletteIndex: u8, chr: c_char) {
+pub unsafe fn bigCharOut(xPos: u16, yPos: u16, paletteIndex: u8, chr: c_char) {
     let Some(g) = glyph(chr) else { return };
     let src = bmp.font2.add(g * FONT2_CHAR_W);
     draw_glyph(src, FONT2_WIDTH, pixel_ptr(xPos as usize, yPos as usize), FONT2_CHAR_W, FONT2_CHAR_H, pal(paletteIndex));
@@ -276,8 +257,7 @@ unsafe fn big_char_out_shadow(xPos: u16, yPos: u16, paletteIndex: u8, shadowPale
     );
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn textOut(x: u16, y: u16, paletteIndex: u8, textPtr: *const c_char) {
+pub unsafe fn textOut(x: u16, y: u16, paletteIndex: u8, textPtr: *const c_char) {
     let mut cx = x;
     for c in c_chars(textPtr) {
         charOut(cx, y, paletteIndex, c);
@@ -286,8 +266,7 @@ pub unsafe extern "C" fn textOut(x: u16, y: u16, paletteIndex: u8, textPtr: *con
 }
 
 /// Fixed width (7 pixels per char), opaque background.
-#[no_mangle]
-pub unsafe extern "C" fn textOutFixed(x: u16, y: u16, fgPaltete: u8, bgPalette: u8, textPtr: *const c_char) {
+pub unsafe fn textOutFixed(x: u16, y: u16, fgPaltete: u8, bgPalette: u8, textPtr: *const c_char) {
     let mut cx = x;
     for c in c_chars(textPtr) {
         charOutBg(cx, y, fgPaltete, bgPalette, c);
@@ -295,8 +274,7 @@ pub unsafe extern "C" fn textOutFixed(x: u16, y: u16, fgPaltete: u8, bgPalette: 
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn textOutShadow(x: u16, y: u16, paletteIndex: u8, shadowPaletteIndex: u8, textPtr: *const c_char) {
+pub unsafe fn textOutShadow(x: u16, y: u16, paletteIndex: u8, shadowPaletteIndex: u8, textPtr: *const c_char) {
     let mut cx = x;
     for c in c_chars(textPtr) {
         charOutShadow(cx, y, paletteIndex, shadowPaletteIndex, c);
@@ -304,8 +282,7 @@ pub unsafe extern "C" fn textOutShadow(x: u16, y: u16, paletteIndex: u8, shadowP
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn bigTextOut(x: u16, y: u16, paletteIndex: u8, textPtr: *const c_char) {
+pub unsafe fn bigTextOut(x: u16, y: u16, paletteIndex: u8, textPtr: *const c_char) {
     let mut cx = x;
     for c in c_chars(textPtr) {
         bigCharOut(cx, y, paletteIndex, c);
@@ -313,8 +290,7 @@ pub unsafe extern "C" fn bigTextOut(x: u16, y: u16, paletteIndex: u8, textPtr: *
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn bigTextOutShadow(x: u16, y: u16, paletteIndex: u8, shadowPaletteIndex: u8, textPtr: *const c_char) {
+pub unsafe fn bigTextOutShadow(x: u16, y: u16, paletteIndex: u8, shadowPaletteIndex: u8, textPtr: *const c_char) {
     let mut cx = x;
     for c in c_chars(textPtr) {
         big_char_out_shadow(cx, y, paletteIndex, shadowPaletteIndex, c);
@@ -322,8 +298,7 @@ pub unsafe extern "C" fn bigTextOutShadow(x: u16, y: u16, paletteIndex: u8, shad
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn textOutClipX(x: u16, y: u16, paletteIndex: u8, textPtr: *const c_char, clipX: u16) {
+pub unsafe fn textOutClipX(x: u16, y: u16, paletteIndex: u8, textPtr: *const c_char, clipX: u16) {
     let mut cx = x;
     for c in c_chars(textPtr) {
         charOutClipX(cx, y, paletteIndex, c, clipX);
@@ -354,8 +329,7 @@ unsafe fn hex_digits(xPos: u16, yPos: u16, val: u32, numDigits: u8, mut put: imp
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hexOut(xPos: u16, yPos: u16, paletteIndex: u8, val: u32, numDigits: u8) {
+pub unsafe fn hexOut(xPos: u16, yPos: u16, paletteIndex: u8, val: u32, numDigits: u8) {
     let c = pal(paletteIndex);
     hex_digits(xPos, yPos, val, numDigits, |p, set| {
         if set {
@@ -364,22 +338,19 @@ pub unsafe extern "C" fn hexOut(xPos: u16, yPos: u16, paletteIndex: u8, val: u32
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hexOutBg(xPos: u16, yPos: u16, fgPalette: u8, bgPalette: u8, val: u32, numDigits: u8) {
+pub unsafe fn hexOutBg(xPos: u16, yPos: u16, fgPalette: u8, bgPalette: u8, val: u32, numDigits: u8) {
     let (fg, bg) = (pal(fgPalette), pal(bgPalette));
     hex_digits(xPos, yPos, val, numDigits, |p, set| *p = if set { fg } else { bg });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hexOutShadow(xPos: u16, yPos: u16, paletteIndex: u8, shadowPaletteIndex: u8, val: u32, numDigits: u8) {
+pub unsafe fn hexOutShadow(xPos: u16, yPos: u16, paletteIndex: u8, shadowPaletteIndex: u8, val: u32, numDigits: u8) {
     hexOut(xPos.wrapping_add(1), yPos.wrapping_add(1), shadowPaletteIndex, val, numDigits);
     hexOut(xPos, yPos, paletteIndex, val, numDigits);
 }
 
 // FILL ROUTINES
 
-#[no_mangle]
-pub unsafe extern "C" fn clearRect(xPos: u16, yPos: u16, w: u16, h: u16) {
+pub unsafe fn clearRect(xPos: u16, yPos: u16, w: u16, h: u16) {
     let mut dst = pixel_ptr(xPos as usize, yPos as usize);
     for _ in 0..h {
         std::ptr::write_bytes(dst, 0, w as usize);
@@ -387,8 +358,7 @@ pub unsafe extern "C" fn clearRect(xPos: u16, yPos: u16, w: u16, h: u16) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn fillRect(xPos: u16, yPos: u16, w: u16, h: u16, paletteIndex: u8) {
+pub unsafe fn fillRect(xPos: u16, yPos: u16, w: u16, h: u16, paletteIndex: u8) {
     let c = pal(paletteIndex);
     let mut dst = pixel_ptr(xPos as usize, yPos as usize);
     for _ in 0..h {
@@ -400,8 +370,7 @@ pub unsafe extern "C" fn fillRect(xPos: u16, yPos: u16, w: u16, h: u16, paletteI
 }
 
 /// 32-bit RGB blit; 0x00FF00 is transparent.
-#[no_mangle]
-pub unsafe extern "C" fn blit32(xPos: u16, yPos: u16, srcPtr: *const u32, w: u16, h: u16) {
+pub unsafe fn blit32(xPos: u16, yPos: u16, srcPtr: *const u32, w: u16, h: u16) {
     let (mut src, mut dst) = (srcPtr, pixel_ptr(xPos as usize, yPos as usize));
     for _ in 0..h {
         for x in 0..w as usize {
@@ -432,32 +401,27 @@ unsafe fn blit_pal(xPos: u16, yPos: u16, srcPtr: *const u8, w: u16, h: u16, clip
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn blit(xPos: u16, yPos: u16, srcPtr: *const u8, w: u16, h: u16) {
+pub unsafe fn blit(xPos: u16, yPos: u16, srcPtr: *const u8, w: u16, h: u16) {
     blit_pal(xPos, yPos, srcPtr, w, h, w, true);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn blitClipX(xPos: u16, yPos: u16, srcPtr: *const u8, w: u16, h: u16, clipX: u16) {
+pub unsafe fn blitClipX(xPos: u16, yPos: u16, srcPtr: *const u8, w: u16, h: u16, clipX: u16) {
     blit_pal(xPos, yPos, srcPtr, w, h, clipX.min(w), true);
 }
 
 /// No transparency/colorkey.
-#[no_mangle]
-pub unsafe extern "C" fn blitFast(xPos: u16, yPos: u16, srcPtr: *const u8, w: u16, h: u16) {
+pub unsafe fn blitFast(xPos: u16, yPos: u16, srcPtr: *const u8, w: u16, h: u16) {
     blit_pal(xPos, yPos, srcPtr, w, h, w, false);
 }
 
 /// No transparency/colorkey.
-#[no_mangle]
-pub unsafe extern "C" fn blitFastClipX(xPos: u16, yPos: u16, srcPtr: *const u8, w: u16, h: u16, clipX: u16) {
+pub unsafe fn blitFastClipX(xPos: u16, yPos: u16, srcPtr: *const u8, w: u16, h: u16, clipX: u16) {
     blit_pal(xPos, yPos, srcPtr, w, h, clipX.min(w), false);
 }
 
 // LINE ROUTINES
 
-#[no_mangle]
-pub unsafe extern "C" fn hLine(x: u16, y: u16, w: u16, paletteIndex: u8) {
+pub unsafe fn hLine(x: u16, y: u16, w: u16, paletteIndex: u8) {
     let c = pal(paletteIndex);
     let dst = pixel_ptr(x as usize, y as usize);
     for i in 0..w as usize {
@@ -465,8 +429,7 @@ pub unsafe extern "C" fn hLine(x: u16, y: u16, w: u16, paletteIndex: u8) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn vLine(x: u16, y: u16, h: u16, paletteIndex: u8) {
+pub unsafe fn vLine(x: u16, y: u16, h: u16, paletteIndex: u8) {
     let c = pal(paletteIndex);
     let mut dst = pixel_ptr(x as usize, y as usize);
     for _ in 0..h {
@@ -475,72 +438,18 @@ pub unsafe extern "C" fn vLine(x: u16, y: u16, h: u16, paletteIndex: u8) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hLineDouble(x: u16, y: u16, w: u16, paletteIndex: u8) {
+pub unsafe fn hLineDouble(x: u16, y: u16, w: u16, paletteIndex: u8) {
     hLine(x, y, w, paletteIndex);
     hLine(x, y.wrapping_add(1), w, paletteIndex);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn vLineDouble(x: u16, y: u16, h: u16, paletteIndex: u8) {
+pub unsafe fn vLineDouble(x: u16, y: u16, h: u16, paletteIndex: u8) {
     vLine(x, y, h, paletteIndex);
     vLine(x.wrapping_add(1), y, h, paletteIndex);
 }
 
-/// Bresenham line from (x1,y1) to (x2,y2) (note the argument order).
-#[no_mangle]
-pub unsafe extern "C" fn line(x1: i16, x2: i16, y1: i16, y2: i16, paletteIndex: u8) {
-    let sgn = |v: i16| -> i16 { if v >= 0 { 1 } else { -1 } };
-
-    let dx = x2.wrapping_sub(x1);
-    let ax = ((dx as i32).abs() * 2) as u16;
-    let sx = sgn(dx);
-    let dy = y2.wrapping_sub(y1);
-    let ay = ((dy as i32).abs() * 2) as u16;
-    let sy = sgn(dy);
-
-    let (mut x, mut y) = (x1, y1);
-
-    let c = pal(paletteIndex);
-    let pitch = sy as isize * SCREEN_W as isize;
-    let mut dst = ft2_videoFrameBufferPtr().wrapping_offset(y as isize * SCREEN_W as isize + x as isize);
-
-    if ax > ay {
-        let mut d: i16 = (ay as i32 - (ax >> 1) as i32) as i16;
-        loop {
-            *dst = c;
-            if x == x2 {
-                break;
-            }
-            if d >= 0 {
-                d = (d as i32 - ax as i32) as i16;
-                dst = dst.wrapping_offset(pitch);
-            }
-            x = x.wrapping_add(sx);
-            d = (d as i32 + ay as i32) as i16;
-            dst = dst.wrapping_offset(sx as isize);
-        }
-    } else {
-        let mut d: i16 = (ax as i32 - (ay >> 1) as i32) as i16;
-        loop {
-            *dst = c;
-            if y == y2 {
-                break;
-            }
-            if d >= 0 {
-                d = (d as i32 - ay as i32) as i16;
-                dst = dst.wrapping_offset(sx as isize);
-            }
-            y = y.wrapping_add(sy);
-            d = (d as i32 + ax as i32) as i16;
-            dst = dst.wrapping_offset(pitch);
-        }
-    }
-}
-
 /// FT2's 3D frames: type 1 raised (desktop color fill), type 2 sunken (cleared).
-#[no_mangle]
-pub unsafe extern "C" fn drawFramework(x: u16, y: u16, w: u16, h: u16, type_: u8) {
+pub unsafe fn drawFramework(x: u16, y: u16, w: u16, h: u16, type_: u8) {
     let (w, h) = (w.wrapping_sub(1), h.wrapping_sub(1));
 
     if type_ == FRAMEWORK_TYPE1 {

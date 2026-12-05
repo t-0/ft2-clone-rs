@@ -5,7 +5,7 @@
 //! a module given on the command line; then the frame loop; then saving the
 //! config (if set to) and freeing everything.
 //!
-//! Difference from the C (see C_BUGS.md): on macOS the C changed to
+//! Difference from the C: on macOS the C changed to
 //! `<binary dir>/../../../` whenever the program was started through an
 //! absolute path, meant for an app bundle (`X.app/Contents/MacOS/`), but
 //! also done for a plain binary started by its full path from a terminal.
@@ -48,6 +48,7 @@ use crate::scopes::ft2_scopes::{initScopes, lastChInstr};
 use crate::widgets::gui::setupGUI;
 use crate::widgets::textboxes::freeTextBoxes;
 use crate::widgets::sysreqs::showErrorMsg;
+use crate::ft2_diskop::setupExecutablePath;
 
 const SDL_INIT_AUDIO: u32 = 0x10;
 const SDL_INIT_VIDEO: u32 = 0x20;
@@ -78,7 +79,6 @@ extern "C" {
     fn SDL_Quit();
     fn srand(seed: u32);
     fn free(p: *mut c_void);
-    fn setupExecutablePath() -> bool; // ft2_diskop.rs (C name)
 }
 
 #[cfg(windows)]

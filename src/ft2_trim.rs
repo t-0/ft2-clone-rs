@@ -2,7 +2,7 @@
 //! instruments, samples, channels and sample data after loops, converting
 //! samples to 8-bit, and calculating the .xm size before/after.
 //!
-//! Differences from the C (see C_BUGS.md):
+//! Differences from the C:
 //! - removing unused patterns renumbered the order list through a table that
 //!   only covers the patterns up to the last non-empty one; an order entry
 //!   pointing at an empty pattern above that got a stale value (usually
@@ -59,8 +59,6 @@ const INSTR_HEADER_SIZE: i64 = 263;
 extern "C" {
     fn malloc(size: usize) -> *mut c_void;
     fn free(p: *mut c_void);
-
-    // not ported yet
 }
 
 type Name = [c_char; 22 + 1];
@@ -792,8 +790,7 @@ unsafe fn trimThreadFunc() {
     write_volatile(addr_of_mut!(editor.trimThreadWasDone), true);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn trimThreadDone() {
+pub unsafe fn trimThreadDone() {
     if removePatt {
         setSongPos(song.songPos, song.row, DONT_RESET_SONG_TICK);
     }
@@ -864,8 +861,7 @@ unsafe fn drawSize(y: u16, size: i64, roundUp: bool) {
     textOut(287u16.wrapping_sub(textWidth(text.as_ptr())), y, PAL_FORGRND, text.as_ptr());
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawTrimScreen() {
+pub unsafe fn drawTrimScreen() {
     drawFramework(0, 92, 136, 81, FRAMEWORK_TYPE1);
     drawFramework(136, 92, 155, 81, FRAMEWORK_TYPE1);
 
@@ -896,8 +892,7 @@ pub unsafe extern "C" fn drawTrimScreen() {
     showPushButton(PB_TRIM_TRIM);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideTrimScreen() {
+pub unsafe fn hideTrimScreen() {
     for id in [CB_TRIM_PATT, CB_TRIM_INST, CB_TRIM_SAMP, CB_TRIM_CHAN, CB_TRIM_SMPD, CB_TRIM_CONV] {
         hideCheckBox(id);
     }
@@ -909,8 +904,7 @@ pub unsafe extern "C" fn hideTrimScreen() {
     drawScopeFramework();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showTrimScreen() {
+pub unsafe fn showTrimScreen() {
     if ui.extendedPatternEditor {
         exitPatternEditorExtended();
     }
@@ -924,8 +918,7 @@ pub unsafe extern "C" fn showTrimScreen() {
     drawTrimScreen();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn toggleTrimScreen() {
+pub unsafe fn toggleTrimScreen() {
     if ui.trimScreenShown {
         hideTrimScreen();
     } else {
@@ -933,8 +926,7 @@ pub unsafe extern "C" fn toggleTrimScreen() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setInitialTrimFlags() {
+pub unsafe fn setInitialTrimFlags() {
     removePatt = true;
     removeInst = true;
     removeSamp = true;
@@ -948,38 +940,31 @@ pub unsafe extern "C" fn setInitialTrimFlags() {
     checkBoxes[CB_TRIM_CONV as usize].checked = false;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbTrimUnusedPatt() {
+pub unsafe fn cbTrimUnusedPatt() {
     removePatt ^= true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbTrimUnusedInst() {
+pub unsafe fn cbTrimUnusedInst() {
     removeInst ^= true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbTrimUnusedSamp() {
+pub unsafe fn cbTrimUnusedSamp() {
     removeSamp ^= true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbTrimUnusedChans() {
+pub unsafe fn cbTrimUnusedChans() {
     removeChans ^= true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbTrimUnusedSmpData() {
+pub unsafe fn cbTrimUnusedSmpData() {
     removeSmpDataAfterLoop ^= true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cbTrimSmpsTo8Bit() {
+pub unsafe fn cbTrimSmpsTo8Bit() {
     convSmpsTo8Bit ^= true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbTrimCalc() {
+pub unsafe fn pbTrimCalc() {
     xmSize64 = calculateXMSize();
     spaceSaved64 = calculateTrimSize();
 
@@ -990,8 +975,7 @@ pub unsafe extern "C" fn pbTrimCalc() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbTrimDoTrim() {
+pub unsafe fn pbTrimDoTrim() {
     if !removePatt && !removeInst && !removeSamp && !removeChans && !removeSmpDataAfterLoop && !convSmpsTo8Bit {
         return; // nothing to trim...
     }
@@ -1016,8 +1000,7 @@ pub unsafe extern "C" fn pbTrimDoTrim() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn resetTrimSizes() {
+pub unsafe fn resetTrimSizes() {
     xmSize64 = -1;
     xmAfterTrimSize64 = -1;
     spaceSaved64 = -1;

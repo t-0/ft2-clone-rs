@@ -15,6 +15,7 @@ use crate::ft2_replayer::{
 use crate::ft2_structs::{editor, Unichar};
 use crate::ft2_tables::modPeriods;
 use crate::ft2_sample_ed::{fixSample, unfixSample};
+use crate::ft2_mouse::{mouseAnimOn, setMouseBusy};
 
 const PROG_NAME_STR: &[u8] = b"Fasttracker II clone";
 const INSTR_HEADER_SIZE: usize = 263;
@@ -32,11 +33,6 @@ const MOD_IDS: [&[u8; 4]; 32] = [
     b"27CH", b"28CH", b"29CH", b"30CH", b"31CH", b"32CH",
 ];
 
-extern "C" {
-    fn setMouseBusy(busy: bool);
-    fn mouseAnimOn();
-}
-
 fn sample_length_bytes(s: &Sample) -> i32 {
     if s.flags & SAMPLE_16BIT != 0 {
         s.length.wrapping_mul(2)
@@ -50,8 +46,7 @@ unsafe fn io_error() -> bool {
     false
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn saveXM(filenameU: *mut Unichar) -> bool {
+pub unsafe fn saveXM(filenameU: *mut Unichar) -> bool {
     let f = ufopen(filenameU, "wb");
     if f.is_null() {
         system_message("Error opening file for saving, is it in use?");
@@ -650,8 +645,7 @@ extern "C" {
 }
 
 /// Saves the song (XM or MOD, per `editor.moduleSaveMode`) on a thread.
-#[no_mangle]
-pub unsafe extern "C" fn saveMusic(filenameU: *mut Unichar) {
+pub unsafe fn saveMusic(filenameU: *mut Unichar) {
     ustrcpy(editor.tmpFilenameU, filenameU);
 
     mouseAnimOn();
@@ -664,7 +658,7 @@ pub unsafe extern "C" fn saveMusic(filenameU: *mut Unichar) {
         let saved = if editor.moduleSaveMode == 1 { saveXM(editor.tmpFilenameU) } else { save_mod(editor.tmpFilenameU) };
         resumeAudio();
         if !saved {
-            setMouseBusy(false); // (the C left the busy pointer on after an error; see C_BUGS.md)
+            setMouseBusy(false); // (the C left the busy pointer on after an error)
         }
     });
 

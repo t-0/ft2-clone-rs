@@ -42,9 +42,6 @@ const HELP_COLUMN: u16 = 135;
 const HELP_WIDTH: i32 = 596 - HELP_COLUMN as i32;
 const RESTORE_SCREENS: bool = true;
 
-extern "C" {
-}
-
 /// FT2.HLP, as the C's `helpData[]` had it: each line (LF or CRLF
 /// terminated) as a length byte followed by the line.
 fn help_data() -> Vec<u8> {
@@ -389,32 +386,28 @@ unsafe fn writeHelp() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn helpScrollUp() {
+pub unsafe fn helpScrollUp() {
     if fHlp_Line > 0 {
         scrollBarScrollUp(SB_HELP_SCROLL, 1);
         writeHelp();
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn helpScrollDown() {
+pub unsafe fn helpScrollDown() {
     if fHlp_Line < subjLen[fHlp_Num as usize] - 1 {
         scrollBarScrollDown(SB_HELP_SCROLL, 1);
         writeHelp();
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn helpScrollSetPos(pos: u32) {
+pub unsafe fn helpScrollSetPos(pos: u32) {
     if fHlp_Line != pos as i16 {
         fHlp_Line = pos as i16;
         writeHelp();
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showHelpScreen() {
+pub unsafe fn showHelpScreen() {
     if ui.extendedPatternEditor {
         exitPatternEditorExtended();
     }
@@ -457,8 +450,7 @@ pub unsafe extern "C" fn showHelpScreen() {
     writeHelp();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideHelpScreen() {
+pub unsafe fn hideHelpScreen() {
     hidePushButton(PB_HELP_EXIT);
     hidePushButton(PB_HELP_SCROLL_UP);
     hidePushButton(PB_HELP_SCROLL_DOWN);
@@ -469,8 +461,7 @@ pub unsafe extern "C" fn hideHelpScreen() {
     ui.helpScreenShown = false;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn exitHelpScreen() {
+pub unsafe fn exitHelpScreen() {
     hideHelpScreen();
     showTopScreen(RESTORE_SCREENS);
 }
@@ -489,44 +480,36 @@ unsafe fn subject(rb: u16, nr: u8) {
     writeHelp();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbHelpFeatures() {
+pub unsafe fn rbHelpFeatures() {
     subject(RB_HELP_FEATURES, 0);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbHelpEffects() {
+pub unsafe fn rbHelpEffects() {
     subject(RB_HELP_EFFECTS, 1);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbHelpKeybindings() {
+pub unsafe fn rbHelpKeybindings() {
     subject(RB_HELP_KEYBINDINGS, 2);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbHelpHowToUseFT2() {
+pub unsafe fn rbHelpHowToUseFT2() {
     subject(RB_HELP_HOW_TO_USE_FT2, 3);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbHelpFAQ() {
+pub unsafe fn rbHelpFAQ() {
     subject(RB_HELP_FAQ, 4);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbHelpKnownBugs() {
+pub unsafe fn rbHelpKnownBugs() {
     subject(RB_HELP_KNOWN_BUGS, 5);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn initFTHelp() {
+pub unsafe fn initFTHelp() {
     readHelp();
     setHelpSubject(0);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn windUpFTHelp() {
+pub unsafe fn windUpFTHelp() {
     subjPtrArr = Vec::new();
 }
 

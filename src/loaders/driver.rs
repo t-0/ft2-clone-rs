@@ -10,7 +10,7 @@ use std::ptr::{addr_of, addr_of_mut, null_mut};
 use std::sync::atomic::{AtomicBool, AtomicI8, Ordering::SeqCst};
 
 use super::common::{loaderMsgBox, loaderSysReq, File};
-use super::smp_common::okBoxThreadSafe;
+use crate::widgets::sysreqs::okBoxThreadSafe;
 use super::detect::*;
 use super::{aiff, bem, brr, compressed, digi, iff, it, mod_loader, raw, s3m, stk, stm, wav, xm};
 use crate::ft2_pattern_ed::{clearPattMark, resetChannelOffset, resetPlaybackTime, togglePatternEditorExtended};
@@ -25,6 +25,10 @@ use crate::widgets::gui::{hideTopScreen, showBottomScreen, showTopScreen};
 use crate::widgets::scrollbars::{setScrollBarEnd, setScrollBarPos, SB_POS_ED};
 use crate::widgets::sysreqs::{askUnsavedChanges, loaderMsgBoxText, loaderMsgBoxTextThreadSafe, okBox};
 use crate::widgets::textboxes::exitTextEditing;
+use crate::ft2_diskop::{diskOpSetFilename, getFileSize, sanitizeFilename};
+use crate::ft2_smpfx::clearSampleUndo;
+use crate::ft2_wav_renderer::resetWavRenderer;
+use crate::widgets::textboxes::updateTextBoxPointers;
 
 // ft2_events.h
 pub const EVENT_NONE: u8 = 0;
@@ -50,54 +54,29 @@ extern "C" {
     fn rewind(f: *mut File);
     fn fclose(f: *mut File) -> i32;
     fn strlen(s: *const c_char) -> usize;
-
-    // ft2_sysreqs_shim.c (variadic, so in C)
-
-    // ft2_replayer_shim.c
-
-    // not ported yet
-    fn updateChanNums();
-    fn resetWavRenderer();
-    fn clearSampleUndo();
-    fn updateTextBoxPointers();
-    fn diskOpSetFilename(type_: u8, pathU: *mut Unichar);
-    fn getFileSize(fileNameU: *mut Unichar) -> i32;
-    fn sanitizeFilename(src: *const c_char);
 }
 
 // (a macro for utf8ToCp850 in the C, except on Windows)
-#[cfg(not(windows))]
-use crate::ft2_unicode::utf8ToCp850 as unicharToCp850;
+use crate::ft2_unicode::unicharToCp850;
 use crate::ft2_inst_ed::{drawPiano, fileIsInstr, loadInstr, sanitizeInstrument};
 use crate::ft2_sample_ed::{fixSample, freeSmpData, sanitizeSample, updateSampleEditorSample};
-#[cfg(windows)]
-extern "C" {
-    fn unicharToCp850(src: *const Unichar, removeIllegalChars: bool) -> *mut c_char;
-}
 
 /* ----------------------------------------------------------------------- */
 /*                      globals for the module loaders                     */
 /* ----------------------------------------------------------------------- */
 
 /// File extensions accepted by Disk Op. in module mode.
-#[no_mangle]
 pub static mut supportedModExtensions: [*const c_char; 12] = [
     c"xm".as_ptr(), c"ft".as_ptr(), c"nst".as_ptr(), c"stk".as_ptr(), c"mod".as_ptr(), c"s3m".as_ptr(),
     c"stm".as_ptr(), c"fst".as_ptr(), c"digi".as_ptr(), c"bem".as_ptr(), c"it".as_ptr(),
     c"END_OF_LIST".as_ptr(),
 ];
 
-#[no_mangle]
 pub static mut tmpLinearPeriodsFlag: bool = false; // (volatile in C)
-#[no_mangle]
 pub static mut tmpBuffer: [u8; 65536] = [0; 65536];
-#[no_mangle]
 pub static mut patternNumRowsTmp: [i16; MAX_PATTERNS] = [0; MAX_PATTERNS];
-#[no_mangle]
 pub static mut patternTmp: [*mut Note; MAX_PATTERNS] = [null_mut(); MAX_PATTERNS];
-#[no_mangle]
 pub static mut instrTmp: [*mut Instr; 1 + 256] = [null_mut(); 1 + 256];
-#[no_mangle]
 pub static mut songTmp: Song = unsafe { std::mem::zeroed() };
 
 static musicIsLoading: AtomicBool = AtomicBool::new(false);
@@ -110,27 +89,20 @@ static oldPlayMode: AtomicI8 = AtomicI8::new(0);
 /* ----------------------------------------------------------------------- */
 
 /// File extensions accepted by Disk Op. in sample mode.
-#[no_mangle]
 pub static mut supportedSmpExtensions: [*const c_char; 14] = [
     c"iff".as_ptr(), c"raw".as_ptr(), c"wav".as_ptr(), c"snd".as_ptr(), c"smp".as_ptr(), c"sam".as_ptr(),
     c"aif".as_ptr(), c"pat".as_ptr(), c"aiff".as_ptr(), c"flac".as_ptr(), c"ogg".as_ptr(), c"mp3".as_ptr(),
     c"brr".as_ptr(), c"END_OF_LIST".as_ptr(),
 ];
 
-#[no_mangle]
 pub static mut loadAsInstrFlag: bool = false;
-#[no_mangle]
 pub static mut smpFilenameSet: bool = false;
-#[no_mangle]
-pub static mut smpFilename: *mut c_char = null_mut();
-#[no_mangle]
 pub static mut sampleSlot: u8 = 0;
-#[no_mangle]
 pub static mut tmpSmp: Sample = unsafe { std::mem::zeroed() };
 
 static sampleIsLoading: AtomicBool = AtomicBool::new(false);
 
-unsafe fn msg(f: unsafe extern "C" fn(*const c_char), text: &CStr) {
+unsafe fn msg(f: unsafe fn(*const c_char), text: &CStr) {
     f(text.as_ptr());
 }
 
@@ -178,7 +150,7 @@ fn filename_start(path: &[u8]) -> usize {
 unsafe fn doLoadMusic(externalThreadFlag: bool) -> bool {
     // setup message box functions
     loaderMsgBox = Some(if externalThreadFlag { loaderMsgBoxTextThreadSafe } else { loaderMsgBoxText });
-    loaderSysReq = Some(if externalThreadFlag { okBoxThreadSafe } else { okBox_sysreq });
+    loaderSysReq = Some(if externalThreadFlag { okBoxThreadSafe } else { okBox });
 
     let loaded = 'load: {
         if editor.tmpFilenameU.is_null() {
@@ -225,16 +197,6 @@ unsafe fn doLoadMusic(externalThreadFlag: bool) -> bool {
     true
 }
 
-/// `okBox` with the `loaderSysReq` signature
-extern "C" fn okBox_sysreq(
-    t: i16,
-    headline: *const c_char,
-    text: *const c_char,
-    cb: Option<extern "C" fn()>,
-) -> i16 {
-    unsafe { okBox(t, headline, text, cb.map(|f| std::mem::transmute::<extern "C" fn(), unsafe extern "C" fn()>(f))) }
-}
-
 unsafe fn clearTmpModule() {
     patternTmp = [null_mut(); MAX_PATTERNS];
     instrTmp = [null_mut(); 1 + 256];
@@ -242,8 +204,7 @@ unsafe fn clearTmpModule() {
     patternNumRowsTmp = [64; MAX_PATTERNS];
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn loadMusic(filenameU: *mut Unichar) {
+pub unsafe fn loadMusic(filenameU: *mut Unichar) {
     if musicIsLoading.load(SeqCst) || filenameU.is_null() {
         return;
     }
@@ -288,8 +249,7 @@ unsafe fn loadMusicUnthreaded(filenameU: *mut Unichar) -> bool {
     false
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn allocateTmpPatt(pattNum: i32, numRows: u16) -> bool {
+pub unsafe fn allocateTmpPatt(pattNum: i32, numRows: u16) -> bool {
     let p = calloc(MAX_PATT_LEN * TRACK_WIDTH + 16, 1) as *mut Note;
     patternTmp[pattNum as usize] = p;
     if p.is_null() {
@@ -300,8 +260,7 @@ pub unsafe extern "C" fn allocateTmpPatt(pattNum: i32, numRows: u16) -> bool {
     true
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn allocateTmpInstr(insNum: i32) -> bool {
+pub unsafe fn allocateTmpInstr(insNum: i32) -> bool {
     if !instrTmp[insNum as usize].is_null() {
         return false; // already allocated
     }
@@ -346,8 +305,7 @@ unsafe fn freeTmpModule() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn tmpPatternEmpty(pattNum: i32) -> bool {
+pub unsafe fn tmpPatternEmpty(pattNum: i32) -> bool {
     let p = patternTmp[pattNum as usize];
     if p.is_null() {
         return true;
@@ -361,8 +319,7 @@ pub unsafe extern "C" fn tmpPatternEmpty(pattNum: i32) -> bool {
     std::slice::from_raw_parts(p as *const u8, scanLen as usize).iter().all(|&b| b == 0)
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn clearUnusedChannels(pattPtr: *mut Note, numRows: i16, numChannels: i32) {
+pub unsafe fn clearUnusedChannels(pattPtr: *mut Note, numRows: i16, numChannels: i32) {
     if pattPtr.is_null() || numChannels >= MAX_CHANNELS as i32 {
         return;
     }
@@ -525,8 +482,7 @@ unsafe fn setupLoadedModule() {
 }
 
 /// Loads the module given as the only command line argument (if any).
-#[no_mangle]
-pub unsafe extern "C" fn handleModuleLoadFromArg(argc: i32, argv: *mut *mut c_char) -> bool {
+pub unsafe fn handleModuleLoadFromArg(argc: i32, argv: *mut *mut c_char) -> bool {
     // we always expect only one parameter, and that it is the module
 
     if argc != 2 || (*argv.add(1)).is_null() || **argv.add(1) == 0 {
@@ -603,8 +559,7 @@ unsafe fn fileIsModule(pathU: *mut Unichar) -> bool {
 
 /// Loads a file dropped on the window (or opened from the OS): an
 /// instrument, a module, or else a sample.
-#[no_mangle]
-pub unsafe extern "C" fn loadDroppedFile(fullPathUTF8: *mut c_char) {
+pub unsafe fn loadDroppedFile(fullPathUTF8: *mut c_char) {
     if ui.sysReqShown || fullPathUTF8.is_null() {
         return;
     }
@@ -659,8 +614,7 @@ unsafe fn handleOldPlayMode() {
 }
 
 /// Called from the input/video thread: finishes a load the loading thread is done with.
-#[no_mangle]
-pub unsafe extern "C" fn handleLoadMusicEvents() {
+pub unsafe fn handleLoadMusicEvents() {
     if !moduleLoaded.load(SeqCst) && !moduleFailedToLoad.load(SeqCst) {
         return; // no event to handle
     }
@@ -787,7 +741,7 @@ unsafe fn loadSampleThread() -> bool {
         }
 
         if instr[editor.curInstr as usize].is_null() {
-            // (the C forgot to unlock the mixer here; see C_BUGS.md)
+            // (the C forgot to unlock the mixer here)
             unlockMixerCallback();
             loader_msg(c"Not enough memory!");
             break 'load false;
@@ -829,13 +783,11 @@ unsafe fn ustrlen(s: *const Unichar) -> usize {
     n
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn removeSampleIsLoadingFlag() {
+pub unsafe fn removeSampleIsLoadingFlag() {
     sampleIsLoading.store(false, SeqCst);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn loadSample(filenameU: *mut Unichar, smpNr: u8, instrFlag: bool) -> bool {
+pub unsafe fn loadSample(filenameU: *mut Unichar, smpNr: u8, instrFlag: bool) -> bool {
     if sampleIsLoading.load(SeqCst) || filenameU.is_null() {
         return false;
     }
@@ -846,7 +798,7 @@ pub unsafe extern "C" fn loadSample(filenameU: *mut Unichar, smpNr: u8, instrFla
 
     if editor.curInstr == 0 {
         // (the C showed this through the thread-safe box, which waits for the
-        // main loop: called from the main loop, that hung; see C_BUGS.md)
+        // main loop: called from the main loop, that hung)
         msg(loaderMsgBoxText, c"The zero-instrument cannot hold instrument data!");
         return false;
     }
@@ -876,13 +828,10 @@ pub unsafe extern "C" fn loadSample(filenameU: *mut Unichar, smpNr: u8, instrFla
 ** results depend on how the compiler vectorized the loops: blocks of samples
 ** got the gain as K/peak, others as (1/peak)*K, a few ulp apart (so a 16-bit
 ** result can be off by one now and then). This computes K/peak for all of
-** them, as written. In the differential tests the C versions are used
-** instead, so the loaders stay comparable bit for bit (see C_BUGS.md).
+** them, as written.
 */
 
-#[no_mangle]
-pub unsafe extern "C" fn normalizeSigned32Bit(sampleData: *mut i32, sampleLength: u32) {
-
+pub unsafe fn normalizeSigned32Bit(sampleData: *mut i32, sampleLength: u32) {
     let d = std::slice::from_raw_parts_mut(sampleData, sampleLength as usize);
 
     let sampleVolPeak = d.iter().map(|s| s.unsigned_abs()).max().unwrap_or(0);
@@ -896,9 +845,7 @@ pub unsafe extern "C" fn normalizeSigned32Bit(sampleData: *mut i32, sampleLength
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn normalize32BitFloatToSigned16Bit(fSampleData: *mut f32, sampleLength: u32) {
-
+pub unsafe fn normalize32BitFloatToSigned16Bit(fSampleData: *mut f32, sampleLength: u32) {
     let d = std::slice::from_raw_parts_mut(fSampleData, sampleLength as usize);
 
     let mut fSampleVolPeak = 0.0f32;
@@ -919,9 +866,7 @@ pub unsafe extern "C" fn normalize32BitFloatToSigned16Bit(fSampleData: *mut f32,
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn normalize64BitFloatToSigned16Bit(dSampleData: *mut f64, sampleLength: u32) {
-
+pub unsafe fn normalize64BitFloatToSigned16Bit(dSampleData: *mut f64, sampleLength: u32) {
     let d = std::slice::from_raw_parts_mut(dSampleData, sampleLength as usize);
 
     let mut dSampleVolPeak = 0.0f64;

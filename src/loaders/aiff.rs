@@ -27,8 +27,7 @@ unsafe fn read_be32(f: *mut File, v: &mut u32) {
     *v = le.swap_bytes();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn loadAIFF(f: *mut File, filesize: u32) -> bool {
+pub unsafe fn loadAIFF(f: *mut File, filesize: u32) -> bool {
     let s = addr_of_mut!(tmpSmp);
 
     // (uninitialized in the C; zeroed here)
@@ -326,11 +325,6 @@ pub unsafe extern "C" fn loadAIFF(f: *mut File, filesize: u32) -> bool {
         f64_to_s16((*s).dataPtr, sampleLength);
 
         (*s).flags |= SAMPLE_16BIT;
-    } else {
-        #[cfg(test)]
-        {
-            SMP_DATA_UNINIT = true;
-        }
     }
     // (float 8/16/24-bit passes the checks above but isn't handled: like the C, the
     // sample data is then allocated by reallocateSmpData() below and left uninitialized)

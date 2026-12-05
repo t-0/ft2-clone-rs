@@ -24,6 +24,7 @@ use crate::ft2_replayer::{
 use crate::ft2_structs::{editor, ui};
 use crate::ft2_tables::{scopeLenTab, scopeMuteBMP_Heights, scopeMuteBMP_Offs, scopeMuteBMP_Widths};
 use crate::mixer::ft2_mix::MAX_LEFT_TAPS;
+use crate::ft2_draw::{blit, blitFastClipX, charOut, charOutOutlined, clearRect, drawFramework, hLine};
 
 /// Scopes must be clocked slightly higher than the nominal vblank rate to
 /// prevent update/draw racing issues. Setting it too high will cause more issues!
@@ -87,7 +88,6 @@ static SCOPES_DISPLAYING: AtomicBool = AtomicBool::new(false);
 /* volatile */
 static mut scope: [Scope; MAX_CHANNELS] = [SCOPE_ZERO; MAX_CHANNELS];
 
-#[no_mangle]
 pub static mut lastChInstr: [LastChInstr; MAX_CHANNELS] = [LastChInstr { smpNum: 0, instrNum: 0 }; MAX_CHANNELS];
 
 use crate::ft2_mouse::mouse;
@@ -95,15 +95,6 @@ use crate::ft2_video::video;
 use crate::widgets::sysreqs::showErrorMsg;
 
 extern "C" {
-    // GUI
-    fn charOut(xPos: u16, yPos: u16, paletteIndex: u8, chr: c_char);
-    fn charOutOutlined(x: u16, y: u16, paletteIndex: u8, chr: c_char);
-    fn drawFramework(x: u16, y: u16, w: u16, h: u16, type_: u8);
-    fn blit(xPos: u16, yPos: u16, srcPtr: *const u8, w: u16, h: u16);
-    fn blitFastClipX(xPos: u16, yPos: u16, srcPtr: *const u8, w: u16, h: u16, clipX: u16);
-    fn clearRect(xPos: u16, yPos: u16, w: u16, h: u16);
-    fn hLine(x: u16, y: u16, width: u16, paletteIndex: u8);
-
     fn SDL_SetThreadPriority(priority: i32) -> i32;
 }
 
@@ -124,8 +115,7 @@ unsafe fn num_channels() -> usize {
     song.numChannels.clamp(0, MAX_CHANNELS as i32) as usize
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn getSamplePositionFromScopes(ch: u8) -> i32 {
+pub unsafe fn getSamplePositionFromScopes(ch: u8) -> i32 {
     if ch as i32 >= song.numChannels {
         return -1;
     }
@@ -147,8 +137,7 @@ pub unsafe extern "C" fn getSamplePositionFromScopes(ch: u8) -> i32 {
     -1 // not active or overflown
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn stopAllScopes() {
+pub unsafe fn stopAllScopes() {
     // wait for scopes to finish updating
     while SCOPES_UPDATING.load(Ordering::Acquire) {
         std::hint::spin_loop();
@@ -269,8 +258,7 @@ unsafe fn redraw_scope(ch: usize) {
     write_volatile(addr_of_mut!(scope[ch].wasCleared), false);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn refreshScopes() {
+pub unsafe fn refreshScopes() {
     for i in 0..MAX_CHANNELS {
         write_volatile(addr_of_mut!(scope[i].wasCleared), false);
     }
@@ -311,8 +299,7 @@ unsafe fn channel_mode(chn: usize) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn testScopesMouseDown() -> bool {
+pub unsafe fn testScopesMouseDown() -> bool {
     if !ui.scopesShown {
         return false;
     }
@@ -453,8 +440,7 @@ pub(crate) unsafe fn update_scopes() {
     SCOPES_UPDATING.store(false, Ordering::Release);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawScopes() {
+pub unsafe fn drawScopes() {
     SCOPES_DISPLAYING.store(true, Ordering::Release);
 
     let chans_per_row = (song.numChannels as u32 >> 1) as usize;
@@ -513,8 +499,7 @@ pub unsafe extern "C" fn drawScopes() {
     SCOPES_DISPLAYING.store(false, Ordering::Release);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawScopeFramework() {
+pub unsafe fn drawScopeFramework() {
     drawFramework(0, 92, 291, 81, crate::ft2_draw::FRAMEWORK_TYPE1);
     for i in 0..num_channels() {
         redraw_scope(i);
@@ -522,8 +507,7 @@ pub unsafe extern "C" fn drawScopeFramework() {
 }
 
 /// Main thread: apply the channel changes from the audio/video sync queue.
-#[no_mangle]
-pub unsafe extern "C" fn handleScopesFromChQueue(chSyncData: *mut ChSyncData, scopeUpdateStatus: *mut u8) {
+pub unsafe fn handleScopesFromChQueue(chSyncData: *mut ChSyncData, scopeUpdateStatus: *mut u8) {
     for i in 0..num_channels() {
         let ch = std::ptr::read_unaligned(addr_of!((*chSyncData).channels[i]));
         let status = *scopeUpdateStatus.add(i);
@@ -579,8 +563,7 @@ fn scope_thread() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn initScopes() -> bool {
+pub unsafe fn initScopes() -> bool {
     // (detached: runs until editor.programRunning goes false)
     match std::thread::Builder::new().name("scope thread".into()).spawn(scope_thread) {
         Ok(_) => true,

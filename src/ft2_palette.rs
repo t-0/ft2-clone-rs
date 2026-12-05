@@ -62,7 +62,6 @@ fn rgb32(r: u32, g: u32, b: u32) -> u32 {
 }
 
 /// The edited color (globalized: the config screen checks its radio button).
-#[no_mangle]
 pub static mut cfg_ColorNum: u8 = 0;
 
 static mut cfg_Red: u8 = 0;
@@ -79,8 +78,7 @@ static mut palContrast: [[u8; 2]; 12] =
 
 /// Sets the palette from 16 6-bit FT2 colors (plus the clone's extra
 /// entries); optionally recolors the framebuffer.
-#[no_mangle]
-pub unsafe extern "C" fn setPalette(p: *const Pal16, redrawScreen: bool) {
+pub unsafe fn setPalette(p: *const Pal16, redrawScreen: bool) {
     const LOOP_PIN_COL_SUB: i16 = 96;
     const TEXT_MARK_COLOR: u32 = 0x0078D7;
     const BOX_SELECT_COLOR: u32 = 0x7F7F7F;
@@ -231,23 +229,19 @@ unsafe fn set_component(c: *mut u8, pos: u32) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sbPalRPos(pos: u32) {
+pub unsafe fn sbPalRPos(pos: u32) {
     set_component(std::ptr::addr_of_mut!(cfg_Red), pos);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sbPalGPos(pos: u32) {
+pub unsafe fn sbPalGPos(pos: u32) {
     set_component(std::ptr::addr_of_mut!(cfg_Green), pos);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sbPalBPos(pos: u32) {
+pub unsafe fn sbPalBPos(pos: u32) {
     set_component(std::ptr::addr_of_mut!(cfg_Blue), pos);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sbPalContrastPos(pos: u32) {
+pub unsafe fn sbPalContrastPos(pos: u32) {
     set_component(std::ptr::addr_of_mut!(cfg_Contrast), pos);
 }
 
@@ -264,48 +258,39 @@ unsafe fn arrow(scrollBarID: u16, right: bool) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn configPalRDown() {
+pub unsafe fn configPalRDown() {
     arrow(SB_PAL_R, false);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn configPalRUp() {
+pub unsafe fn configPalRUp() {
     arrow(SB_PAL_R, true);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn configPalGDown() {
+pub unsafe fn configPalGDown() {
     arrow(SB_PAL_G, false);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn configPalGUp() {
+pub unsafe fn configPalGUp() {
     arrow(SB_PAL_G, true);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn configPalBDown() {
+pub unsafe fn configPalBDown() {
     arrow(SB_PAL_B, false);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn configPalBUp() {
+pub unsafe fn configPalBUp() {
     arrow(SB_PAL_B, true);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn configPalContDown() {
+pub unsafe fn configPalContDown() {
     arrow(SB_PAL_CONTRAST, false);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn configPalContUp() {
+pub unsafe fn configPalContUp() {
     arrow(SB_PAL_CONTRAST, true);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showPaletteEditor() {
+pub unsafe fn showPaletteEditor() {
     charOutShadow(503, 17, PAL_FORGRND, PAL_DSKTOP2, b'R' as c_char);
     charOutShadow(503, 31, PAL_FORGRND, PAL_DSKTOP2, b'G' as c_char);
     charOutShadow(503, 45, PAL_FORGRND, PAL_DSKTOP2, b'B' as c_char);
@@ -336,33 +321,27 @@ unsafe fn edit_color(n: u8, rb: u16) {
     updatePaletteEditor();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPalPatternText() {
+pub unsafe fn rbConfigPalPatternText() {
     edit_color(0, RB_CONFIG_PAL_PATTERNTEXT);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPalBlockMark() {
+pub unsafe fn rbConfigPalBlockMark() {
     edit_color(1, RB_CONFIG_PAL_BLOCKMARK);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPalTextOnBlock() {
+pub unsafe fn rbConfigPalTextOnBlock() {
     edit_color(2, RB_CONFIG_PAL_TEXTONBLOCK);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPalMouse() {
+pub unsafe fn rbConfigPalMouse() {
     edit_color(3, RB_CONFIG_PAL_MOUSE);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPalDesktop() {
+pub unsafe fn rbConfigPalDesktop() {
     edit_color(4, RB_CONFIG_PAL_DESKTOP);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPalButttons() {
+pub unsafe fn rbConfigPalButttons() {
     edit_color(5, RB_CONFIG_PAL_BUTTONS);
 }
 
@@ -373,62 +352,50 @@ unsafe fn preset(p: u8, rb: u16) {
     checkRadioButton(rb);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPalArctic() {
+pub unsafe fn rbConfigPalArctic() {
     preset(PAL_ARCTIC, RB_CONFIG_PAL_ARCTIC);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPalLitheDark() {
+pub unsafe fn rbConfigPalLitheDark() {
     preset(PAL_LITHE_DARK, RB_CONFIG_PAL_LITHE_DARK);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPalAuroraBorealis() {
+pub unsafe fn rbConfigPalAuroraBorealis() {
     preset(PAL_AURORA_BOREALIS, RB_CONFIG_PAL_AURORA_BOREALIS);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPalRose() {
+pub unsafe fn rbConfigPalRose() {
     preset(PAL_ROSE, RB_CONFIG_PAL_ROSE);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPalBlues() {
+pub unsafe fn rbConfigPalBlues() {
     preset(PAL_BLUES, RB_CONFIG_PAL_BLUES);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPalDarkMode() {
+pub unsafe fn rbConfigPalDarkMode() {
     preset(PAL_DARK_MODE, RB_CONFIG_PAL_DARK_MODE);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPalGold() {
+pub unsafe fn rbConfigPalGold() {
     preset(PAL_GOLD, RB_CONFIG_PAL_GOLD);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPalViolent() {
+pub unsafe fn rbConfigPalViolent() {
     preset(PAL_VIOLENT, RB_CONFIG_PAL_VIOLENT);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPalHeavyMetal() {
+pub unsafe fn rbConfigPalHeavyMetal() {
     preset(PAL_HEAVY_METAL, RB_CONFIG_PAL_HEAVY_METAL);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPalWhyColors() {
+pub unsafe fn rbConfigPalWhyColors() {
     preset(PAL_WHY_COLORS, RB_CONFIG_PAL_WHY_COLORS);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPalJungle() {
+pub unsafe fn rbConfigPalJungle() {
     preset(PAL_JUNGLE, RB_CONFIG_PAL_JUNGLE);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbConfigPalUserDefined() {
+pub unsafe fn rbConfigPalUserDefined() {
     preset(PAL_USER_DEFINED, RB_CONFIG_PAL_USER_DEFINED);
 }

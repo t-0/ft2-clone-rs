@@ -27,18 +27,10 @@ pub(crate) const HDR_SMP_FINETUNE: usize = 579;
 pub(crate) const HDR_NAME: usize = 610;
 pub(crate) const HDR_SMP_NAME: usize = 642;
 
-/// Set when the C loader would have read uninitialized memory or overflowed
-/// a buffer on the current file (tests only; the results can't be compared then).
-#[cfg(test)]
-pub(crate) static mut c_ub_hit: bool = false;
-
+/// Marks a spot where the C had undefined behaviour (corrupt input); the
+/// port does something defined there instead. A no-op.
 #[inline]
-fn c_ub() {
-    #[cfg(test)]
-    unsafe {
-        c_ub_hit = true;
-    }
-}
+fn c_ub() {}
 
 fn convert_pattern_effect(p: &mut Note) {
     if p.efx == 0x8 {
@@ -85,8 +77,7 @@ fn decode_cell(p: &mut Note, b: &[u8]) {
     convert_pattern_effect(p);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn loadDIGI(f: *mut File, filesize: u32) -> bool {
+pub unsafe fn loadDIGI(f: *mut File, filesize: u32) -> bool {
     tmpLinearPeriodsFlag = false; // use Amiga periods
 
     let mut h = [0u8; DIGI_HDR_SIZE];

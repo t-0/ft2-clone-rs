@@ -276,23 +276,19 @@ fn decode_into(buf: *const u8, len: usize, out: *mut Ft2rsPcm, kind: Kind) -> i3
     DECODE_OK
 }
 
-#[no_mangle]
-pub extern "C" fn ft2rs_decode_mp3(buf: *const u8, len: usize, out: *mut Ft2rsPcm) -> i32 {
+pub fn ft2rs_decode_mp3(buf: *const u8, len: usize, out: *mut Ft2rsPcm) -> i32 {
     decode_into(buf, len, out, Kind::Mp3)
 }
 
-#[no_mangle]
-pub extern "C" fn ft2rs_decode_flac(buf: *const u8, len: usize, out: *mut Ft2rsPcm) -> i32 {
+pub fn ft2rs_decode_flac(buf: *const u8, len: usize, out: *mut Ft2rsPcm) -> i32 {
     decode_into(buf, len, out, Kind::Flac)
 }
 
-#[no_mangle]
-pub extern "C" fn ft2rs_decode_ogg(buf: *const u8, len: usize, out: *mut Ft2rsPcm) -> i32 {
+pub fn ft2rs_decode_ogg(buf: *const u8, len: usize, out: *mut Ft2rsPcm) -> i32 {
     decode_into(buf, len, out, Kind::Ogg)
 }
 
-#[no_mangle]
-pub extern "C" fn ft2rs_pcm_free(pcm: *mut Ft2rsPcm) {
+pub fn ft2rs_pcm_free(pcm: *mut Ft2rsPcm) {
     if let Some(p) = unsafe { pcm.as_mut() } {
         if !p.data.is_null() {
             unsafe { free(p.data as *mut c_void) };

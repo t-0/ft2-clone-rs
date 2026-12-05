@@ -33,8 +33,7 @@ fn mp3_hdr_get_sample_rate(h: &[u8]) -> u8 {
     (h[2] >> 2) & 3
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn detectMP3(f: *mut File, filenameU: *mut Unichar, filenameLen: u32) -> bool {
+pub unsafe fn detectMP3(f: *mut File, filenameU: *mut Unichar, filenameLen: u32) -> bool {
     // test for .mp3 file extension (format detection is otherwise slightly poor)
     if !has_extension(filenameU, filenameLen, ".mp3") {
         return false;
@@ -81,19 +80,17 @@ unsafe fn detect_magic(f: *mut File, magic: &[u8; 4]) -> bool {
     result
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn detectFLAC(f: *mut File, filenameU: *mut Unichar, filenameLen: u32) -> bool {
+pub unsafe fn detectFLAC(f: *mut File, filenameU: *mut Unichar, filenameLen: u32) -> bool {
     // test for .flac file extension (format detection is otherwise quite poor)
     has_extension(filenameU, filenameLen, ".flac") && detect_magic(f, b"fLaC")
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn detectOGG(f: *mut File, filenameU: *mut Unichar, filenameLen: u32) -> bool {
+pub unsafe fn detectOGG(f: *mut File, filenameU: *mut Unichar, filenameLen: u32) -> bool {
     // test for .ogg file extension (format detection is otherwise quite poor)
     has_extension(filenameU, filenameLen, ".ogg") && detect_magic(f, b"OggS")
 }
 
-type DecodeFn = extern "C" fn(*const u8, usize, *mut Ft2rsPcm) -> i32;
+type DecodeFn = fn(*const u8, usize, *mut Ft2rsPcm) -> i32;
 
 unsafe fn load_compressed(f: *mut File, filesize: u32, decode_func: DecodeFn, format_name: &str) -> bool {
     let s = addr_of_mut!(tmpSmp);
@@ -210,17 +207,14 @@ unsafe fn load_compressed(f: *mut File, filesize: u32, decode_func: DecodeFn, fo
     true
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn loadMP3(f: *mut File, filesize: u32) -> bool {
+pub unsafe fn loadMP3(f: *mut File, filesize: u32) -> bool {
     load_compressed(f, filesize, ft2rs_decode_mp3, "MP3")
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn loadFLAC(f: *mut File, filesize: u32) -> bool {
+pub unsafe fn loadFLAC(f: *mut File, filesize: u32) -> bool {
     load_compressed(f, filesize, ft2rs_decode_flac, "FLAC")
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn loadOGG(f: *mut File, filesize: u32) -> bool {
+pub unsafe fn loadOGG(f: *mut File, filesize: u32) -> bool {
     load_compressed(f, filesize, ft2rs_decode_ogg, "OGG")
 }

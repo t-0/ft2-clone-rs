@@ -20,7 +20,8 @@ use crate::ft2_replayer::{
     channel, musicPaused, playMode, replayerBusy, resetChannels, setSongPos, song, songPlaying, stopPlaying, stopVoices, tickReplayer,
     MIN_BPM, PLAYMODE_SONG, RESET_SONG_TICK,
 };
-use crate::ft2_structs::{editor, ui, Unichar};
+use crate::ft2_structs::{editor, ui};
+use crate::ft2_unicode::cp850ToUnichar;
 use crate::savers::common::{fclose, fseek, ftell, fwrite, fputc, ufopen, File};
 use crate::scopes::ft2_scopes::drawScopeFramework;
 use crate::widgets::checkboxes::{hideCheckBox, showCheckBox};
@@ -75,14 +76,6 @@ extern "C" {
     fn rewind(f: *mut File);
 }
 
-#[cfg(not(windows))]
-unsafe fn cp850ToUnichar(src: *const c_char) -> *mut Unichar {
-    crate::ft2_unicode::cp850ToUtf8(src)
-}
-#[cfg(windows)]
-extern "C" {
-    fn cp850ToUnichar(src: *const c_char) -> *mut Unichar;
-}
 extern "C" {
     fn free(p: *mut c_void);
 }
@@ -99,8 +92,7 @@ static mut WDFrequency: u32 = 44100;
 /// The file name (CP850) for "render individual tracks" (taken when it starts).
 static mut tmpFilename: Vec<u8> = Vec::new();
 
-#[no_mangle]
-pub unsafe extern "C" fn cbToggleWavRenderIndividualTracks() {
+pub unsafe fn cbToggleWavRenderIndividualTracks() {
     renderIndividualTracks ^= true;
 }
 
@@ -122,16 +114,14 @@ unsafe fn updateWavRenderer() {
     hexOut(237, 144, PAL_FORGRND, WDStopPos as u32, 2);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setWavRenderFrequency(freq: i32) {
+pub unsafe fn setWavRenderFrequency(freq: i32) {
     WDFrequency = freq.clamp(MIN_WAV_RENDER_FREQ as i32, MAX_WAV_RENDER_FREQ as i32) as u32;
     if ui.wavRendererShown {
         updateWavRenderer();
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setWavRenderBitDepth(bitDepth: u8) {
+pub unsafe fn setWavRenderBitDepth(bitDepth: u8) {
     if bitDepth == 16 || bitDepth == 32 {
         WDBitDepth = bitDepth;
     }
@@ -142,13 +132,11 @@ pub unsafe extern "C" fn setWavRenderBitDepth(bitDepth: u8) {
 }
 
 /// Called when changing config.boostLevel.
-#[no_mangle]
-pub unsafe extern "C" fn updateWavRendererSettings() {
+pub unsafe fn updateWavRendererSettings() {
     WDAmp = config.boostLevel as i16;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawWavRenderer() {
+pub unsafe fn drawWavRenderer() {
     drawFramework(0, 92, 291, 17, FRAMEWORK_TYPE1);
     drawFramework(0, 109, 59, 64, FRAMEWORK_TYPE1);
     drawFramework(59, 109, 232, 64, FRAMEWORK_TYPE1);
@@ -184,8 +172,7 @@ pub unsafe extern "C" fn drawWavRenderer() {
     updateWavRenderer();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn resetWavRenderer() {
+pub unsafe fn resetWavRenderer() {
     WDStartPos = 0;
     WDStopPos = (song.songLength as u8).wrapping_sub(1);
 
@@ -194,8 +181,7 @@ pub unsafe extern "C" fn resetWavRenderer() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showWavRenderer() {
+pub unsafe fn showWavRenderer() {
     if ui.extendedPatternEditor {
         exitPatternEditorExtended();
     }
@@ -212,8 +198,7 @@ pub unsafe extern "C" fn showWavRenderer() {
     drawWavRenderer();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideWavRenderer() {
+pub unsafe fn hideWavRenderer() {
     ui.wavRendererShown = false;
 
     for pb in PUSHBUTTONS {
@@ -226,8 +211,7 @@ pub unsafe extern "C" fn hideWavRenderer() {
     drawScopeFramework();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn exitWavRenderer() {
+pub unsafe fn exitWavRenderer() {
     hideWavRenderer();
 }
 
@@ -260,9 +244,6 @@ unsafe fn start_song(songPos: i16) {
     song.globalVolume = 64;
     setMixerBPM(song.BPM as i32);
     resetPlaybackTime();
-}
-
-extern "C" {
 }
 
 unsafe fn dump_Init(frq: u32, amp: i16, songPos: i16) {
@@ -357,8 +338,7 @@ unsafe fn dump_EndOfTune(endSongPos: i16) -> bool {
     returnValue
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn dump_TickReplayer() {
+pub unsafe fn dump_TickReplayer() {
     write_volatile(addr_of_mut!(replayerBusy), true);
     if !musicPaused {
         if read_volatile(addr_of!(audio.volumeRampingFlag)) {
@@ -627,20 +607,17 @@ unsafe fn wavRender(checkOverwrite: bool) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbWavRender() {
+pub unsafe fn pbWavRender() {
     wavRender(config.cfg_OverwriteWarning != 0);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbWavExit() {
+pub unsafe fn pbWavExit() {
     exitWavRenderer();
 }
 
 const FREQS: [u32; 10] = [8000, 11025, 16000, 22050, 32000, 44100, 48000, 96000, 192000, 384000];
 
-#[no_mangle]
-pub unsafe extern "C" fn pbWavFreqUp() {
+pub unsafe fn pbWavFreqUp() {
     if WDFrequency < MAX_WAV_RENDER_FREQ {
         if let Some(i) = FREQS.iter().position(|&f| f == WDFrequency) {
             WDFrequency = FREQS[i + 1];
@@ -649,8 +626,7 @@ pub unsafe extern "C" fn pbWavFreqUp() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbWavFreqDown() {
+pub unsafe fn pbWavFreqDown() {
     if WDFrequency > MIN_WAV_RENDER_FREQ {
         if let Some(i) = FREQS.iter().position(|&f| f == WDFrequency) {
             WDFrequency = FREQS[i - 1];
@@ -659,8 +635,7 @@ pub unsafe extern "C" fn pbWavFreqDown() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbWavAmpUp() {
+pub unsafe fn pbWavAmpUp() {
     if WDAmp >= 32 {
         return;
     }
@@ -669,8 +644,7 @@ pub unsafe extern "C" fn pbWavAmpUp() {
     updateWavRenderer();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbWavAmpDown() {
+pub unsafe fn pbWavAmpDown() {
     if WDAmp <= 1 {
         return;
     }
@@ -684,8 +658,7 @@ unsafe fn clamp_stop() -> u8 {
     (WDStartPos.max(WDStopPos) as i32).min(song.songLength as i32 - 1) as u8
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbWavSongStartUp() {
+pub unsafe fn pbWavSongStartUp() {
     if WDStartPos as i32 >= song.songLength as i32 - 1 {
         return;
     }
@@ -695,8 +668,7 @@ pub unsafe extern "C" fn pbWavSongStartUp() {
     updateWavRenderer();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbWavSongStartDown() {
+pub unsafe fn pbWavSongStartDown() {
     if WDStartPos == 0 {
         return;
     }
@@ -705,8 +677,7 @@ pub unsafe extern "C" fn pbWavSongStartDown() {
     updateWavRenderer();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbWavSongEndUp() {
+pub unsafe fn pbWavSongEndUp() {
     if WDStopPos >= 255 {
         return;
     }
@@ -716,8 +687,7 @@ pub unsafe extern "C" fn pbWavSongEndUp() {
     updateWavRenderer();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbWavSongEndDown() {
+pub unsafe fn pbWavSongEndDown() {
     if WDStopPos == 0 {
         return;
     }
@@ -727,14 +697,12 @@ pub unsafe extern "C" fn pbWavSongEndDown() {
     updateWavRenderer();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbWavRenderBitDepth16() {
+pub unsafe fn rbWavRenderBitDepth16() {
     checkRadioButton(RB_WAV_RENDER_BITDEPTH16);
     WDBitDepth = 16;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbWavRenderBitDepth32() {
+pub unsafe fn rbWavRenderBitDepth32() {
     checkRadioButton(RB_WAV_RENDER_BITDEPTH32);
     WDBitDepth = 32;
 }

@@ -56,7 +56,6 @@ pub struct Keyb {
     pub leftAltPressed: bool,
 }
 
-#[no_mangle]
 pub static mut keyb: Keyb = Keyb {
     keyRepeat: 0,
     keyPressed: 0,
@@ -181,8 +180,7 @@ const scancodeKey2Note: [u8; 52] = [
     0x00, 0x1F, 0x1E, 0x20, 0x13, 0x00, 0x10, 0x00, 0x00, 0x0D, 0x0F, 0x11,
 ];
 
-#[no_mangle]
-pub unsafe extern "C" fn scancodeKeyToNote(scancode: c_int) -> i8 {
+pub unsafe fn scancodeKeyToNote(scancode: c_int) -> i8 {
     if scancode == SDL_SCANCODE_CAPSLOCK || scancode == SDL_SCANCODE_NONUSBACKSLASH {
         return NOTE_OFF as i8;
     }
@@ -201,8 +199,7 @@ pub unsafe extern "C" fn scancodeKeyToNote(scancode: c_int) -> i8 {
     (note as i32 + editor.curOctave as i32 * 12) as i8
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn readKeyModifiers() {
+pub unsafe fn readKeyModifiers() {
     let modState = SDL_GetModState();
 
     keyb.leftCtrlPressed = modState & KMOD_LCTRL != 0;
@@ -220,8 +217,7 @@ pub unsafe extern "C" fn readKeyModifiers() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn keyUpHandler(scancode: c_int, keycode: i32) {
+pub unsafe fn keyUpHandler(scancode: c_int, keycode: i32) {
     if editor.editTextFlag || ui.sysReqShown {
         return; // kludge: don't handle key up! (XXX: Is this hack really needed anymore?)
     }
@@ -250,8 +246,7 @@ pub unsafe extern "C" fn keyUpHandler(scancode: c_int, keycode: i32) {
     keyb.keyRepeat = 0;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn keyDownHandler(scancode: c_int, keycode: i32, keyWasRepeated: bool) {
+pub unsafe fn keyDownHandler(scancode: c_int, keycode: i32, keyWasRepeated: bool) {
     if keycode == SDLK_UNKNOWN {
         return;
     }
@@ -391,7 +386,7 @@ unsafe fn jumpToStoredRow(i: usize) {
 
 /// The modifier-selected function of F1..F8 (shift: track, ctrl: pattern,
 /// alt: block), else the octave.
-unsafe fn functionKey(track: unsafe extern "C" fn(), patt: unsafe extern "C" fn(), block: unsafe extern "C" fn(), octave: u8) {
+unsafe fn functionKey(track: unsafe fn(), patt: unsafe fn(), block: unsafe fn(), octave: u8) {
     if keyb.leftShiftPressed {
         track();
     } else if keyb.leftCtrlPressed {

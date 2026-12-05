@@ -2,7 +2,6 @@
 //! single-instancing (a second instance hands its file argument to the first
 //! through shared memory and a window message) and the unhandled exception
 //! filter, which saves a backup of the song through `ft2_crashBackup()`.
-//! (Ported from `ft2_events_win32_shim.c`.)
 
 #![allow(non_snake_case, non_upper_case_globals, static_mut_refs)]
 

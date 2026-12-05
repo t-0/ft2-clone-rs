@@ -22,8 +22,7 @@ const HDR_NUM_ORDERS: usize = 470;
 const HDR_CIA_VAL: usize = 471;
 const HDR_ORDERS: usize = 472;
 
-#[no_mangle]
-pub unsafe extern "C" fn loadSTK(f: *mut File, filesize: u32) -> bool {
+pub unsafe fn loadSTK(f: *mut File, filesize: u32) -> bool {
     tmpLinearPeriodsFlag = false; // use Amiga periods
 
     let mut very_late_stk_ver_flag = false; // "DFJ SoundTracker III" nad later

@@ -1,9 +1,7 @@
 //! Global editor/UI state (port of `ft2_structs.c`).
 //!
-//! `editor`, `ui` and `cursor` are read and written all over the C code, so
-//! they are `#[no_mangle] static mut` with layouts identical to
-//! `ft2_structs.h` (checked by `ft2_layout`, at startup and in tests).
-//! If you change a field here or in the header, change both.
+//! `editor`, `ui` and `cursor` are read and written all over the program, so
+//! they are `static mut`.
 //!
 //! Fields marked `volatile` in C are shared with other threads; Rust code
 //! must access them with `read_volatile`/`write_volatile` (or atomics).
@@ -166,9 +164,6 @@ pub struct Cursor {
 }
 
 // Zero-initialized, like the C globals they replace.
-#[no_mangle]
 pub static mut editor: Editor = unsafe { std::mem::zeroed() };
-#[no_mangle]
 pub static mut ui: Ui = unsafe { std::mem::zeroed() };
-#[no_mangle]
 pub static mut cursor: Cursor = unsafe { std::mem::zeroed() };

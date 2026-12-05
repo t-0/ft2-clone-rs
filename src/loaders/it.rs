@@ -40,46 +40,10 @@ static mut smpOffs: [u32; 256] = [0; 256];
 static mut patOffs: [u32; 256] = [0; 256];
 static mut smpHdrs: [[u8; IT_SMP_HDR_SIZE]; 256] = [[0; IT_SMP_HDR_SIZE]; 256];
 
-/// Hooks for the differential test: flags the inputs where the C reads
-/// uninitialized/out-of-bounds memory (so its result can't be compared).
-#[cfg(test)]
-pub(crate) mod test_hooks {
-    /// the C would read uninitialized locals or past the end of tmpBuffer
-    pub static mut C_UB: bool = false;
-    /// an uncompressed sample read came up short (rest of the malloc'd sample data is uninitialized)
-    pub static mut SHORT_SAMPLE_READ: bool = false;
-    /// if > 0: samples longer than this are treated as an allocation failure (keeps fuzzing light)
-    pub static mut MAX_TEST_SAMPLE_LEN: i32 = 0;
-}
-
+/// Marks a spot where the C had undefined behaviour (corrupt input); the
+/// port does something defined there instead. A no-op.
 #[inline]
-fn c_ub() {
-    #[cfg(test)]
-    unsafe {
-        test_hooks::C_UB = true;
-    }
-}
-
-/// Test only: pretend allocating very long samples fails (and have the test skip the C).
-#[inline]
-fn test_sample_too_long(_length: i32) -> bool {
-    #[cfg(test)]
-    unsafe {
-        if test_hooks::MAX_TEST_SAMPLE_LEN > 0 && _length > test_hooks::MAX_TEST_SAMPLE_LEN {
-            c_ub();
-            return true;
-        }
-    }
-    false
-}
-
-#[inline]
-fn note_short_sample_read() {
-    #[cfg(test)]
-    unsafe {
-        test_hooks::SHORT_SAMPLE_READ = true;
-    }
-}
+fn c_ub() {}
 
 /// `itSmpHdr_t` fields
 #[derive(Clone, Copy)]
@@ -130,8 +94,7 @@ unsafe fn set_instr_name(i: usize, src: &[u8]) {
     songTmp.instrName[1 + i][22] = 0;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn loadIT(f: *mut File, filesize: u32) -> bool {
+pub unsafe fn loadIT(f: *mut File, filesize: u32) -> bool {
     let mut h = [0u8; IT_HDR_SIZE];
 
     if (filesize as usize) < IT_HDR_SIZE {
@@ -1504,10 +1467,6 @@ unsafe fn load_sample(f: *mut File, s: *mut Sample, is: &ItSmpHdr) -> bool {
         return true; // empty sample, skip data loading
     }
 
-    if test_sample_too_long((*s).length) {
-        return false;
-    }
-
     if !allocateSmpData(s, (*s).length, sample_is_16bit) {
         return false;
     }
@@ -1524,9 +1483,8 @@ unsafe fn load_sample(f: *mut File, s: *mut Sample, is: &ItSmpHdr) -> bool {
         }
     } else {
         let elem = if sample_is_16bit { 2 } else { 1 };
-        let read = fread((*s).dataPtr as *mut c_void, elem, (*s).length as usize, f);
-        if read != (*s).length as usize {
-            note_short_sample_read();
+        if fread((*s).dataPtr as *mut c_void, elem, (*s).length as usize, f) != (*s).length as usize {
+            c_ub(); // C: a short read leaves the rest of the sample data uninitialized (as here)
         }
 
         if !signed_samples {

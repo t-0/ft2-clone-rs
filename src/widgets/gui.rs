@@ -27,11 +27,18 @@ use crate::scopes::ft2_scopes::drawScopeFramework;
 use crate::ft2_inst_ed::{drawInstEditorExt, hideInstEditorExt, showInstEditor};
 use crate::ft2_sample_ed::{drawSampleEditorExt, hideSampleEditorExt, showSampleEditor, updateSampleEditorSample};
 use crate::widgets::sysreqs::showErrorMsg;
+use crate::ft2_about::{hideAboutScreen, initAboutScreen, showAboutScreen};
+use crate::ft2_config::{hideConfigScreen, showConfigScreen};
+use crate::ft2_diskop::{hideDiskOpScreen, showDiskOpScreen};
+use crate::ft2_help::{hideHelpScreen, initFTHelp, showHelpScreen};
+use crate::ft2_nibbles::{hideNibblesScreen, showNibblesScreen};
+use crate::ft2_palette::setPalette;
+use crate::ft2_wav_renderer::{drawWavRenderer, hideWavRenderer};
 
 pub const FRAMEWORK_TYPE2: u8 = 1;
 pub const DONT_RESTORE_SCREENS: bool = false;
 
-// push button IDs (ft2_pushbuttons.h; checked against the C in ft2_layout.rs)
+// push button IDs (ft2_pushbuttons.h)
 pub const PB_POSED_POS_UP: u16 = 8;
 pub const PB_POSED_POS_DOWN: u16 = 9;
 pub const PB_POSED_INS: u16 = 10;
@@ -80,25 +87,6 @@ pub const PB_HELP: u16 = 52;
 
 extern "C" {
     fn malloc(size: usize) -> *mut c_void;
-
-
-    fn setPalette(p: *const crate::ft2_tables::Pal16, redrawScreen: bool);
-
-    // not ported yet
-    fn initAboutScreen();
-    fn initFTHelp();
-    fn showDiskOpScreen();
-    fn hideDiskOpScreen();
-    fn drawWavRenderer();
-    fn hideWavRenderer();
-    fn showAboutScreen();
-    fn hideAboutScreen();
-    fn showConfigScreen();
-    fn hideConfigScreen();
-    fn showHelpScreen();
-    fn hideHelpScreen();
-    fn showNibblesScreen();
-    fn hideNibblesScreen();
 }
 
 unsafe fn releaseMouseStates() {
@@ -119,8 +107,7 @@ unsafe fn releaseMouseStates() {
 
 /// Releases the widget (or sample loop pin) the mouse was holding, e.g.
 /// after a dialog interrupted a click, and resets the mouse button state.
-#[no_mangle]
-pub unsafe extern "C" fn unstuckLastUsedGUIElement() {
+pub unsafe fn unstuckLastUsedGUIElement() {
     let id = mouse.lastUsedObjectID;
     if id == OBJECT_ID_NONE {
         // unstuck the sample loop pins if they were being moved
@@ -184,8 +171,7 @@ pub unsafe extern "C" fn unstuckLastUsedGUIElement() {
 }
 
 /// Startup: file name buffers, text box render buffers, widget states, palette, first screen.
-#[no_mangle]
-pub unsafe extern "C" fn setupGUI() -> bool {
+pub unsafe fn setupGUI() -> bool {
     let oom = || {
         showErrorMsg(c"Not enough memory!");
         false
@@ -290,8 +276,7 @@ unsafe fn label(x: u16, y: u16, text: &std::ffi::CStr) {
     textOutShadow(x, y, PAL_FORGRND, PAL_DSKTOP2, text.as_ptr());
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showTopLeftMainScreen(restoreScreens: bool) {
+pub unsafe fn showTopLeftMainScreen(restoreScreens: bool) {
     ui.diskOpShown = false;
     ui.sampleEditorExtShown = false;
     ui.instEditorExtShown = false;
@@ -390,8 +375,7 @@ pub unsafe extern "C" fn showTopLeftMainScreen(restoreScreens: bool) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideTopLeftMainScreen() {
+pub unsafe fn hideTopLeftMainScreen() {
     hideDiskOpScreen();
     hideInstEditorExt();
     hideSampleEditorExt();
@@ -408,8 +392,7 @@ pub unsafe extern "C" fn hideTopLeftMainScreen() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showTopRightMainScreen() {
+pub unsafe fn showTopRightMainScreen() {
     // right menu
     drawFramework(356, 0, 65, 173, FRAMEWORK_TYPE1);
     for id in TOP_RIGHT_BUTTONS {
@@ -425,8 +408,7 @@ pub unsafe extern "C" fn showTopRightMainScreen() {
     drawSongName();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideTopRightMainScreen() {
+pub unsafe fn hideTopRightMainScreen() {
     for id in TOP_RIGHT_BUTTONS {
         hidePushButton(id);
     }
@@ -438,8 +420,7 @@ pub unsafe extern "C" fn hideTopRightMainScreen() {
 }
 
 /// Remembers which top left screen was open, for showTopLeftMainScreen(true).
-#[no_mangle]
-pub unsafe extern "C" fn setOldTopLeftScreenFlag() {
+pub unsafe fn setOldTopLeftScreenFlag() {
     if ui.diskOpShown {
         ui.oldTopLeftScreen = 1;
     } else if ui.sampleEditorExtShown {
@@ -457,19 +438,7 @@ pub unsafe extern "C" fn setOldTopLeftScreenFlag() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideTopLeftScreen() {
-    setOldTopLeftScreenFlag();
-
-    hideTopLeftMainScreen();
-    hideNibblesScreen();
-    hideConfigScreen();
-    hideAboutScreen();
-    hideHelpScreen();
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn hideTopScreen() {
+pub unsafe fn hideTopScreen() {
     setOldTopLeftScreenFlag();
 
     hideTopLeftMainScreen();
@@ -483,8 +452,7 @@ pub unsafe extern "C" fn hideTopScreen() {
     ui.scopesShown = false;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showTopScreen(restoreScreens: bool) {
+pub unsafe fn showTopScreen(restoreScreens: bool) {
     ui.scopesShown = false;
 
     if ui.aboutScreenShown {
@@ -501,8 +469,7 @@ pub unsafe extern "C" fn showTopScreen(restoreScreens: bool) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showBottomScreen() {
+pub unsafe fn showBottomScreen() {
     if ui.extendedPatternEditor || ui.patternEditorShown {
         showPatternEditor();
     } else if ui.instEditorShown {
@@ -512,8 +479,7 @@ pub unsafe extern "C" fn showBottomScreen() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawGUIOnRunTime() {
+pub unsafe fn drawGUIOnRunTime() {
     setScrollBarPos(SB_POS_ED, 0, false);
 
     showTopScreen(DONT_RESTORE_SCREENS);

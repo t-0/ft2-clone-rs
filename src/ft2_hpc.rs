@@ -34,7 +34,6 @@ pub struct Hpc {
 
 /// Performance counter frequency. Written once by `hpc_Init()` before any
 /// other thread starts; read directly by C (video, audio, replayer).
-#[no_mangle]
 pub static mut hpcFreq: HpcFreq = HpcFreq { freq64: 0, dFreqMulMicro: 0.0, dFreqMulMs: 0.0 };
 
 extern "C" {
@@ -48,8 +47,7 @@ fn freq() -> HpcFreq {
     unsafe { std::ptr::addr_of!(hpcFreq).read() }
 }
 
-#[no_mangle]
-pub extern "C" fn hpc_Init() {
+pub fn hpc_Init() {
     sleep::init();
 
     let freq64 = unsafe { SDL_GetPerformanceFrequency() };
@@ -100,22 +98,13 @@ fn advance(hpc: &mut Hpc) -> bool {
 
 /// # Safety
 /// `hpc` must be a valid pointer to an `hpc_t`.
-#[no_mangle]
-pub unsafe extern "C" fn hpc_SetDurationInHz(hpc: *mut Hpc, dHz: f64) {
+pub unsafe fn hpc_SetDurationInHz(hpc: *mut Hpc, dHz: f64) {
     set_duration_in_hz(&mut *hpc, freq().freq64, dHz);
 }
 
 /// # Safety
 /// `hpc` must be a valid pointer to an `hpc_t`.
-#[no_mangle]
-pub unsafe extern "C" fn hpc_SetDurationInMs(hpc: *mut Hpc, dMs: f64) {
-    hpc_SetDurationInHz(hpc, 1000.0 / dMs);
-}
-
-/// # Safety
-/// `hpc` must be a valid pointer to an `hpc_t`.
-#[no_mangle]
-pub unsafe extern "C" fn hpc_ResetCounters(hpc: *mut Hpc) {
+pub unsafe fn hpc_ResetCounters(hpc: *mut Hpc) {
     let hpc = &mut *hpc;
     hpc.endTimeInt = SDL_GetPerformanceCounter().wrapping_add(hpc.durationInt);
     hpc.endTimeFrac = hpc.durationFrac;
@@ -125,8 +114,7 @@ pub unsafe extern "C" fn hpc_ResetCounters(hpc: *mut Hpc) {
 ///
 /// # Safety
 /// `hpc` must be a valid pointer to an `hpc_t`.
-#[no_mangle]
-pub unsafe extern "C" fn hpc_Wait(hpc: *mut Hpc) {
+pub unsafe fn hpc_Wait(hpc: *mut Hpc) {
     sleep::ensure_timer_resolution();
 
     let h = &mut *hpc;

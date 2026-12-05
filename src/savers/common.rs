@@ -7,6 +7,7 @@
 use std::ffi::{c_char, c_int, c_long, c_void, CString};
 
 use crate::ft2_structs::Unichar;
+use crate::widgets::sysreqs::okBoxThreadSafe;
 
 pub type File = c_void;
 pub const SEEK_SET: c_int = 0;
@@ -17,8 +18,6 @@ extern "C" {
     pub fn fseek(f: *mut File, offset: c_long, whence: c_int) -> c_int;
     pub fn ftell(f: *mut File) -> c_long;
     pub fn fclose(f: *mut File) -> c_int;
-
-    fn okBoxThreadSafe(type_: i16, headline: *const c_char, text: *const c_char, cb: Option<extern "C" fn()>) -> i16;
 }
 
 #[cfg(not(windows))]
@@ -65,16 +64,10 @@ pub unsafe fn ustrcpy(dst: *mut Unichar, src: *const Unichar) {
     wcscpy(dst, src);
 }
 
-pub type OkBoxFn = unsafe extern "C" fn(i16, *const c_char, *const c_char, Option<extern "C" fn()>) -> i16;
-
-/// The message box the savers use (tests swap in a recorder: the real one
-/// waits for the GUI thread).
-pub static mut OK_BOX: OkBoxFn = okBoxThreadSafe;
-
 /// `okBoxThreadSafe(0, "System message", text, NULL)`
 pub unsafe fn system_message(text: &str) {
     let t = CString::new(text).unwrap_or_default();
-    OK_BOX(0, c"System message".as_ptr(), t.as_ptr(), None);
+    okBoxThreadSafe(0, c"System message".as_ptr(), t.as_ptr(), None);
 }
 
 /// `fwrite(buf, 1, len, f)`: bytes written.

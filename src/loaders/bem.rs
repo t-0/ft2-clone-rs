@@ -8,8 +8,8 @@
 //! on corrupt files, and even on valid ones: decoded tracks were allocated
 //! with the row count of the *pattern* with the same index). Where the C was
 //! well-defined this port behaves identically; elsewhere it picks the
-//! sensible/intended behavior (see the comments marked "C:"). Those spots
-//! call `c_ub()`, so the differential tests know when the C can't be run.
+//! sensible/intended behavior (see the comments marked "C:" and the `c_ub()`
+//! markers).
 
 #![allow(non_snake_case, non_upper_case_globals, static_mut_refs)]
 
@@ -54,18 +54,10 @@ const xmEfxTab: [u8; 4] = [10, 16, 17, 25]; // A, G, H, P
 /// Kept across loads like the C's static array (a short read leaves old entries).
 static mut trackList: [u16; 256 * 32] = [0; 256 * 32];
 
-/// Set when the C loader would have run into undefined behavior on the
-/// current file (tests only; the results can't be compared then).
-#[cfg(test)]
-pub(crate) static mut c_ub_hit: bool = false;
-
+/// Marks a spot where the C had undefined behaviour (corrupt input); the
+/// port does something defined there instead. A no-op.
 #[inline]
-fn c_ub() {
-    #[cfg(test)]
-    unsafe {
-        c_ub_hit = true;
-    }
-}
+fn c_ub() {}
 
 const EMPTY_NOTE: Note = Note { note: 0, instr: 0, vol: 0, efx: 0, efxData: 0 };
 
@@ -88,8 +80,7 @@ unsafe fn read_string(f: *mut File) -> Vec<u8> {
     out
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn detectBEM(f: *mut File) -> bool {
+pub unsafe fn detectBEM(f: *mut File) -> bool {
     if f.is_null() {
         return false;
     }
@@ -138,8 +129,7 @@ pub unsafe extern "C" fn detectBEM(f: *mut File) -> bool {
     ok
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn loadBEM(f: *mut File, filesize: u32) -> bool {
+pub unsafe fn loadBEM(f: *mut File, filesize: u32) -> bool {
     let mut h = [0u8; BEM_HDR_SIZE];
 
     if (filesize as usize) < BEM_HDR_SIZE {
@@ -297,7 +287,7 @@ pub unsafe extern "C" fn loadBEM(f: *mut File, filesize: u32) -> bool {
     }
     let list_len = numpat as usize * numchn as usize;
     if fread(addr_of_mut!(trackList) as *mut _, 2, list_len, f) != list_len {
-        c_ub(); // (defined in the C, but leaves stale entries: tests can't sync them after skipping the C)
+        c_ub(); // (defined in the C, but leaves stale entries)
     }
 
     // C: each track was calloc'ed with rowsInPattern[track index] rows (the

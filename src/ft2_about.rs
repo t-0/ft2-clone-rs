@@ -230,8 +230,7 @@ unsafe fn rotateStarfieldMatrix() {
     m.z.z = (SCALE * (ycos * zcos)) as i16;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn renderAboutScreenFrame() {
+pub unsafe fn renderAboutScreenFrame() {
     starfield();
     starRotation.x -= 0.0003;
     starRotation.y -= 0.0002;
@@ -240,8 +239,7 @@ pub unsafe extern "C" fn renderAboutScreenFrame() {
 }
 
 /// Called once when the about screen is opened.
-#[no_mangle]
-pub unsafe extern "C" fn showAboutScreen() {
+pub unsafe fn showAboutScreen() {
     lastStarPos = [-1; NUM_STARS];
 
     if ui.extendedPatternEditor {
@@ -272,8 +270,7 @@ pub unsafe extern "C" fn showAboutScreen() {
     ui.aboutScreenShown = true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn initAboutScreen() {
+pub unsafe fn initAboutScreen() {
     for s in starPoints.iter_mut() {
         s.x = (randoml(32768) - 16384) as i16;
         s.y = (randoml(32768) - 16384) as i16;
@@ -301,14 +298,12 @@ pub unsafe extern "C" fn initAboutScreen() {
     customText3Y = 157;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideAboutScreen() {
+pub unsafe fn hideAboutScreen() {
     hidePushButton(PB_EXIT_ABOUT);
     ui.aboutScreenShown = false;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn exitAboutScreen() {
+pub unsafe fn exitAboutScreen() {
     hideAboutScreen();
     showTopScreen(RESTORE_SCREENS);
 }

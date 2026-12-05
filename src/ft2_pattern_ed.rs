@@ -4,7 +4,7 @@
 //! keyboard, track/pattern files, the position editor and song/pattern
 //! buttons, the instrument switcher, Zap, and shrink/expand.
 //!
-//! Differences from the C (see C_BUGS.md):
+//! Differences from the C:
 //! - the playback time's hours are capped at 99 (the C read past its table
 //!   after 100 hours of playback).
 
@@ -116,8 +116,6 @@ extern "C" {
     fn fread(ptr: *mut c_void, size: usize, n: usize, f: *mut c_void) -> usize;
     fn fwrite(ptr: *const c_void, size: usize, n: usize, f: *mut c_void) -> usize;
     fn fclose(f: *mut c_void) -> i32;
-
-    // not ported yet
 }
 
 // for pattern marking w/ keyboard
@@ -144,7 +142,6 @@ static mut last_TimeM: i32 = 0;
 static mut last_TimeS: i32 = 0;
 
 /// The block mark (globalized; volatile in the C).
-#[no_mangle]
 pub static mut pattMark: PattMark = PattMark { markX1: 0, markX2: 0, markY1: 0, markY2: 0 };
 
 /// Reads the block mark.
@@ -174,8 +171,7 @@ unsafe fn withAudioLocked<R>(f: impl FnOnce() -> R) -> R {
 /* ------------------------------ patterns ------------------------------- */
 
 /// For tracker use only, not in loader!
-#[no_mangle]
-pub unsafe extern "C" fn allocatePattern(pattNum: u16) -> bool {
+pub unsafe fn allocatePattern(pattNum: u16) -> bool {
     withAudioLocked(|| unsafe {
         if pattern[pattNum as usize].is_null() {
             /* Original FT2 allocates only the amount of rows needed, but we don't
@@ -197,8 +193,7 @@ pub unsafe extern "C" fn allocatePattern(pattNum: u16) -> bool {
 }
 
 /// For tracker use only, not in loader!
-#[no_mangle]
-pub unsafe extern "C" fn killPatternIfUnused(pattNum: u16) {
+pub unsafe fn killPatternIfUnused(pattNum: u16) {
     withAudioLocked(|| unsafe {
         if patternEmpty(pattNum) && !pattern[pattNum as usize].is_null() {
             free(pattern[pattNum as usize] as *mut c_void);
@@ -207,8 +202,7 @@ pub unsafe extern "C" fn killPatternIfUnused(pattNum: u16) {
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn getMaxVisibleChannels() -> u8 {
+pub unsafe fn getMaxVisibleChannels() -> u8 {
     let i = config.ptnMaxChannels as usize;
     if config.ptnShowVolColumn != 0 {
         maxVisibleChans1[i] as u8
@@ -217,8 +211,7 @@ pub unsafe extern "C" fn getMaxVisibleChannels() -> u8 {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn updatePatternWidth() {
+pub unsafe fn updatePatternWidth() {
     if ui.numChannelsShown > ui.maxVisibleChannels {
         ui.numChannelsShown = ui.maxVisibleChannels;
     }
@@ -228,14 +221,12 @@ pub unsafe extern "C" fn updatePatternWidth() {
 
 /* ------------------------- advanced edit screen ------------------------ */
 
-#[no_mangle]
-pub unsafe extern "C" fn updateAdvEdit() {
+pub unsafe fn updateAdvEdit() {
     hexOutBg(92, 113, PAL_FORGRND, PAL_DESKTOP, editor.srcInstr as u32, 2);
     hexOutBg(92, 126, PAL_FORGRND, PAL_DESKTOP, editor.curInstr as u32, 2);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setAdvEditCheckBoxes() {
+pub unsafe fn setAdvEditCheckBoxes() {
     checkBoxes[CB_ENABLE_MASKING as usize].checked = editor.copyMaskEnable;
     for i in 0..5 {
         checkBoxes[(CB_COPY_MASK_0 + i) as usize].checked = editor.copyMask[i as usize] != 0;
@@ -252,8 +243,7 @@ unsafe fn label(x: u16, y: u16, text: &std::ffi::CStr) {
     textOutShadow(x, y, PAL_FORGRND, PAL_DSKTOP2, text.as_ptr());
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawAdvEdit() {
+pub unsafe fn drawAdvEdit() {
     drawFramework(0, 92, 110, 17, FRAMEWORK_TYPE1);
     drawFramework(0, 109, 110, 64, FRAMEWORK_TYPE1);
     drawFramework(110, 92, 124, 81, FRAMEWORK_TYPE1);
@@ -285,8 +275,7 @@ pub unsafe extern "C" fn drawAdvEdit() {
     updateAdvEdit();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideAdvEdit() {
+pub unsafe fn hideAdvEdit() {
     ui.advEditShown = false;
 
     hidePushButton(PB_REMAP_TRACK);
@@ -302,8 +291,7 @@ pub unsafe extern "C" fn hideAdvEdit() {
     drawScopeFramework();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showAdvEdit() {
+pub unsafe fn showAdvEdit() {
     if ui.extendedPatternEditor {
         exitPatternEditorExtended();
     }
@@ -316,8 +304,7 @@ pub unsafe extern "C" fn showAdvEdit() {
     drawAdvEdit();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn toggleAdvEdit() {
+pub unsafe fn toggleAdvEdit() {
     if ui.advEditShown {
         hideAdvEdit();
     } else {
@@ -327,8 +314,7 @@ pub unsafe extern "C" fn toggleAdvEdit() {
 
 /* ---------------------------- transpose screen ------------------------- */
 
-#[no_mangle]
-pub unsafe extern "C" fn drawTranspose() {
+pub unsafe fn drawTranspose() {
     drawFramework(0, 92, 53, 16, FRAMEWORK_TYPE1);
     drawFramework(53, 92, 119, 16, FRAMEWORK_TYPE1);
     drawFramework(172, 92, 119, 16, FRAMEWORK_TYPE1);
@@ -349,8 +335,7 @@ pub unsafe extern "C" fn drawTranspose() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showTranspose() {
+pub unsafe fn showTranspose() {
     if ui.extendedPatternEditor {
         exitPatternEditorExtended();
     }
@@ -363,8 +348,7 @@ pub unsafe extern "C" fn showTranspose() {
     drawTranspose();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideTranspose() {
+pub unsafe fn hideTranspose() {
     for id in PB_TRANSP_CUR_INS_TRK_UP..=PB_TRANSP_ALL_INS_BLK_12DN {
         hidePushButton(id);
     }
@@ -374,8 +358,7 @@ pub unsafe extern "C" fn hideTranspose() {
     drawScopeFramework();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn toggleTranspose() {
+pub unsafe fn toggleTranspose() {
     if ui.transposeShown {
         hideTranspose();
     } else {
@@ -385,8 +368,7 @@ pub unsafe extern "C" fn toggleTranspose() {
 
 /* ------------------------- pattern cursor functions -------------------- */
 
-#[no_mangle]
-pub unsafe extern "C" fn cursorChannelLeft() {
+pub unsafe fn cursorChannelLeft() {
     cursor.object = CURSOR_EFX2;
 
     if cursor.ch == 0 {
@@ -402,8 +384,7 @@ pub unsafe extern "C" fn cursorChannelLeft() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cursorChannelRight() {
+pub unsafe fn cursorChannelRight() {
     cursor.object = CURSOR_NOTE;
 
     if cursor.ch as i32 >= song.numChannels - 1 {
@@ -419,8 +400,7 @@ pub unsafe extern "C" fn cursorChannelRight() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cursorTabLeft() {
+pub unsafe fn cursorTabLeft() {
     if cursor.object == CURSOR_NOTE {
         cursorChannelLeft();
     }
@@ -429,29 +409,25 @@ pub unsafe extern "C" fn cursorTabLeft() {
     ui.updatePatternEditor = true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cursorTabRight() {
+pub unsafe fn cursorTabRight() {
     cursorChannelRight();
     cursor.object = CURSOR_NOTE;
     ui.updatePatternEditor = true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn chanLeft() {
+pub unsafe fn chanLeft() {
     cursorChannelLeft();
     cursor.object = CURSOR_NOTE;
     ui.updatePatternEditor = true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn chanRight() {
+pub unsafe fn chanRight() {
     cursorChannelRight();
     cursor.object = CURSOR_NOTE;
     ui.updatePatternEditor = true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cursorLeft() {
+pub unsafe fn cursorLeft() {
     cursor.object = cursor.object.wrapping_sub(1);
 
     if config.ptnShowVolColumn == 0 {
@@ -468,8 +444,7 @@ pub unsafe extern "C" fn cursorLeft() {
     ui.updatePatternEditor = true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cursorRight() {
+pub unsafe fn cursorRight() {
     cursor.object = cursor.object.wrapping_add(1);
 
     if config.ptnShowVolColumn == 0 {
@@ -486,16 +461,14 @@ pub unsafe extern "C" fn cursorRight() {
     ui.updatePatternEditor = true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showPatternEditor() {
+pub unsafe fn showPatternEditor() {
     ui.patternEditorShown = true;
     updateChanNums();
     drawPatternBorders();
     ui.updatePatternEditor = true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hidePatternEditor() {
+pub unsafe fn hidePatternEditor() {
     hideScrollBar(SB_CHAN_SCROLL);
     hidePushButton(PB_CHAN_SCROLL_LEFT);
     hidePushButton(PB_CHAN_SCROLL_RIGHT);
@@ -594,8 +567,7 @@ unsafe fn updatePatternEditorGUI() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn patternEditorExtended() {
+pub unsafe fn patternEditorExtended() {
     // backup old screen flags
     ui._aboutScreenShown = ui.aboutScreenShown;
     ui._helpScreenShown = ui.helpScreenShown;
@@ -683,8 +655,7 @@ pub unsafe extern "C" fn patternEditorExtended() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn exitPatternEditorExtended() {
+pub unsafe fn exitPatternEditorExtended() {
     ui.extendedPatternEditor = false;
     updatePatternEditorGUI();
     hidePushButton(PB_EXIT_EXT_PATT);
@@ -717,8 +688,7 @@ pub unsafe extern "C" fn exitPatternEditorExtended() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn togglePatternEditorExtended() {
+pub unsafe fn togglePatternEditorExtended() {
     if ui.extendedPatternEditor {
         exitPatternEditorExtended();
     } else {
@@ -728,8 +698,7 @@ pub unsafe extern "C" fn togglePatternEditorExtended() {
 
 /* ---------------------------- block marking ---------------------------- */
 
-#[no_mangle]
-pub unsafe extern "C" fn clearPattMark() {
+pub unsafe fn clearPattMark() {
     setPattMark(PattMark::default());
 
     lastMarkX1 = -1;
@@ -750,8 +719,7 @@ fn clamp16(x: i16, low: i16, high: i16) -> i16 {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn checkMarkLimits() {
+pub unsafe fn checkMarkLimits() {
     let m = getPattMark();
 
     let limitY = patternNumRows[editor.editPattern as usize];
@@ -831,8 +799,7 @@ unsafe fn mouseYToRow() -> i16 {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn handlePatternDataMouseDown(mouseButtonHeld: bool) {
+pub unsafe fn handlePatternDataMouseDown(mouseButtonHeld: bool) {
     // non-FT2 feature: Use right mouse button to remove pattern marking
     if mouse.rightButtonPressed {
         clearPattMark();
@@ -955,8 +922,7 @@ pub unsafe extern "C" fn handlePatternDataMouseDown(mouseButtonHeld: bool) {
 
 /* ----------------------------- row movement ---------------------------- */
 
-#[no_mangle]
-pub unsafe extern "C" fn rowOneUpWrap() {
+pub unsafe fn rowOneUpWrap() {
     withAudioLocked(|| unsafe {
         if song.currNumRows > 0 {
             song.row = ((song.row as i32 - 1 + song.currNumRows as i32) % song.currNumRows as i32) as i16;
@@ -969,43 +935,12 @@ pub unsafe extern "C" fn rowOneUpWrap() {
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rowOneDownWrap() {
+pub unsafe fn rowOneDownWrap() {
     withAudioLocked(|| unsafe {
         if songPlaying {
             song.tick = 2;
         } else if song.currNumRows > 0 {
             song.row = ((song.row as i32 + 1 + song.currNumRows as i32) % song.currNumRows as i32) as i16;
-            editor.row = song.row as u8 as i16;
-            ui.updatePatternEditor = true;
-        }
-    });
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn rowUp(amount: u16) {
-    withAudioLocked(|| unsafe {
-        song.row = (song.row as i32 - amount as i32) as i16;
-        if song.row < 0 {
-            song.row = 0;
-        }
-
-        if !songPlaying {
-            editor.row = song.row as u8 as i16;
-            ui.updatePatternEditor = true;
-        }
-    });
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn rowDown(amount: u16) {
-    withAudioLocked(|| unsafe {
-        song.row = (song.row as i32 + amount as i32) as i16;
-        if song.row >= song.currNumRows {
-            song.row = song.currNumRows - 1;
-        }
-
-        if !songPlaying {
             editor.row = song.row as u8 as i16;
             ui.updatePatternEditor = true;
         }
@@ -1019,8 +954,7 @@ fn markAt(ch: i8, row: i16) -> PattMark {
     PattMark { markX1: ch as i16, markX2: ch as i16, markY1: row, markY2: row + 1 }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn keybPattMarkUp() {
+pub unsafe fn keybPattMarkUp() {
     let xPos = cursor.ch as i8;
     let row = editor.row;
     let mut m = getPattMark();
@@ -1042,8 +976,7 @@ pub unsafe extern "C" fn keybPattMarkUp() {
     rowOneUpWrap();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn keybPattMarkDown() {
+pub unsafe fn keybPattMarkDown() {
     let xPos = cursor.ch as i8;
     let row = editor.row;
     let mut m = getPattMark();
@@ -1065,8 +998,7 @@ pub unsafe extern "C" fn keybPattMarkDown() {
     rowOneDownWrap();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn keybPattMarkLeft() {
+pub unsafe fn keybPattMarkLeft() {
     let xPos = cursor.ch as i8 as i16;
     let row = editor.row;
     let mut m = getPattMark();
@@ -1089,8 +1021,7 @@ pub unsafe extern "C" fn keybPattMarkLeft() {
     chanLeft();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn keybPattMarkRight() {
+pub unsafe fn keybPattMarkRight() {
     let xPos = cursor.ch as i8 as i16;
     let row = editor.row;
     let mut m = getPattMark();
@@ -1146,8 +1077,7 @@ fn sanitizeNote(p: &mut Note, maxInstr: u8) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn loadTrack(filenameU: *mut Unichar) -> bool {
+pub unsafe fn loadTrack(filenameU: *mut Unichar) -> bool {
     let mut loadBuff = [Note { note: 0, instr: 0, vol: 0, efx: 0, efxData: 0 }; MAX_PATT_LEN];
 
     let f = ufopen(filenameU, "rb");
@@ -1211,8 +1141,7 @@ pub unsafe extern "C" fn loadTrack(filenameU: *mut Unichar) -> bool {
     true
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn saveTrack(filenameU: *mut Unichar) -> bool {
+pub unsafe fn saveTrack(filenameU: *mut Unichar) -> bool {
     let p = pattern[editor.editPattern as usize];
     if p.is_null() {
         message(c"The current pattern is empty!");
@@ -1248,8 +1177,7 @@ pub unsafe extern "C" fn saveTrack(filenameU: *mut Unichar) -> bool {
     true
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn loadPattern(filenameU: *mut Unichar) -> bool {
+pub unsafe fn loadPattern(filenameU: *mut Unichar) -> bool {
     let f = ufopen(filenameU, "rb");
     if f.is_null() {
         message(LOAD_ERROR);
@@ -1319,8 +1247,7 @@ pub unsafe extern "C" fn loadPattern(filenameU: *mut Unichar) -> bool {
     true
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn savePattern(filenameU: *mut Unichar) -> bool {
+pub unsafe fn savePattern(filenameU: *mut Unichar) -> bool {
     let p = pattern[editor.editPattern as usize];
     if p.is_null() {
         message(c"The current pattern is empty!");
@@ -1356,18 +1283,15 @@ pub unsafe extern "C" fn savePattern(filenameU: *mut Unichar) -> bool {
 
 /* --------------------------- channel scrolling ------------------------- */
 
-#[no_mangle]
-pub unsafe extern "C" fn scrollChannelLeft() {
+pub unsafe fn scrollChannelLeft() {
     scrollBarScrollLeft(SB_CHAN_SCROLL, 1);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn scrollChannelRight() {
+pub unsafe fn scrollChannelRight() {
     scrollBarScrollRight(SB_CHAN_SCROLL, 1);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setChannelScrollPos(pos: u32) {
+pub unsafe fn setChannelScrollPos(pos: u32) {
     if !ui.pattChanScrollShown {
         ui.channelOffset = 0;
         return;
@@ -1395,8 +1319,7 @@ pub unsafe extern "C" fn setChannelScrollPos(pos: u32) {
 }
 
 /// For ALT+q..i ALT+a..k
-#[no_mangle]
-pub unsafe extern "C" fn jumpToChannel(chNr: u8) {
+pub unsafe fn jumpToChannel(chNr: u8) {
     if ui.sampleEditorShown || ui.instEditorShown {
         return;
     }
@@ -1421,8 +1344,7 @@ pub unsafe extern "C" fn jumpToChannel(chNr: u8) {
 
 /* --------------------------- position editor --------------------------- */
 
-#[no_mangle]
-pub unsafe extern "C" fn sbPosEdPos(pos: u32) {
+pub unsafe fn sbPosEdPos(pos: u32) {
     withAudioLocked(|| unsafe {
         if song.songPos != pos as i16 {
             setNewSongPos(pos as i16 as i32);
@@ -1430,18 +1352,15 @@ pub unsafe extern "C" fn sbPosEdPos(pos: u32) {
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbPosEdPosUp() {
+pub unsafe fn pbPosEdPosUp() {
     incSongPos();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbPosEdPosDown() {
+pub unsafe fn pbPosEdPosDown() {
     decSongPos();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbPosEdIns() {
+pub unsafe fn pbPosEdIns() {
     if song.songLength >= 255 {
         return;
     }
@@ -1464,8 +1383,7 @@ pub unsafe extern "C" fn pbPosEdIns() {
     unlockMixerCallback();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbPosEdDel() {
+pub unsafe fn pbPosEdDel() {
     if song.songLength <= 1 {
         return;
     }
@@ -1522,8 +1440,7 @@ unsafe fn newPattNum() {
     ui.updatePosSections = true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbPosEdPattUp() {
+pub unsafe fn pbPosEdPattUp() {
     let pos = song.songPos as u16 as usize;
     if song.orders[pos] == 255 {
         return;
@@ -1537,8 +1454,7 @@ pub unsafe extern "C" fn pbPosEdPattUp() {
     unlockMixerCallback();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbPosEdPattDown() {
+pub unsafe fn pbPosEdPattDown() {
     let pos = song.songPos as u16 as usize;
     if song.orders[pos] == 0 {
         return;
@@ -1552,8 +1468,7 @@ pub unsafe extern "C" fn pbPosEdPattDown() {
     unlockMixerCallback();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbPosEdLenUp() {
+pub unsafe fn pbPosEdLenUp() {
     if song.songLength >= 255 {
         return;
     }
@@ -1567,8 +1482,7 @@ pub unsafe extern "C" fn pbPosEdLenUp() {
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbPosEdLenDown() {
+pub unsafe fn pbPosEdLenDown() {
     if song.songLength <= 1 {
         return;
     }
@@ -1590,8 +1504,7 @@ pub unsafe extern "C" fn pbPosEdLenDown() {
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbPosEdRepSUp() {
+pub unsafe fn pbPosEdRepSUp() {
     withAudioLocked(|| unsafe {
         if (song.songLoopStart as i32) < song.songLength as i32 - 1 {
             song.songLoopStart += 1;
@@ -1601,8 +1514,7 @@ pub unsafe extern "C" fn pbPosEdRepSUp() {
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbPosEdRepSDown() {
+pub unsafe fn pbPosEdRepSDown() {
     withAudioLocked(|| unsafe {
         if song.songLoopStart > 0 {
             song.songLoopStart -= 1;
@@ -1614,8 +1526,7 @@ pub unsafe extern "C" fn pbPosEdRepSDown() {
 
 /* ------------------------- song/pattern buttons ------------------------ */
 
-#[no_mangle]
-pub unsafe extern "C" fn pbBPMUp() {
+pub unsafe fn pbBPMUp() {
     if song.BPM == 255 {
         return;
     }
@@ -1634,8 +1545,7 @@ pub unsafe extern "C" fn pbBPMUp() {
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbBPMDown() {
+pub unsafe fn pbBPMDown() {
     if song.BPM == 32 {
         return;
     }
@@ -1654,8 +1564,7 @@ pub unsafe extern "C" fn pbBPMDown() {
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSpeedUp() {
+pub unsafe fn pbSpeedUp() {
     if song.speed == 31 {
         return;
     }
@@ -1673,8 +1582,7 @@ pub unsafe extern "C" fn pbSpeedUp() {
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSpeedDown() {
+pub unsafe fn pbSpeedDown() {
     if song.speed == 0 {
         return;
     }
@@ -1692,8 +1600,7 @@ pub unsafe extern "C" fn pbSpeedDown() {
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbIncAdd() {
+pub unsafe fn pbIncAdd() {
     if editor.editRowSkip == 16 {
         editor.editRowSkip = 0;
     } else {
@@ -1703,8 +1610,7 @@ pub unsafe extern "C" fn pbIncAdd() {
     drawIDAdd();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbDecAdd() {
+pub unsafe fn pbDecAdd() {
     if editor.editRowSkip == 0 {
         editor.editRowSkip = 16;
     } else {
@@ -1727,8 +1633,7 @@ unsafe fn redrawAfterChannels() {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbAddChan() {
+pub unsafe fn pbAddChan() {
     if song.numChannels > 30 {
         return;
     }
@@ -1739,8 +1644,7 @@ pub unsafe extern "C" fn pbAddChan() {
     unlockMixerCallback();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSubChan() {
+pub unsafe fn pbSubChan() {
     if song.numChannels < 4 {
         return;
     }
@@ -1752,8 +1656,7 @@ pub unsafe extern "C" fn pbSubChan() {
     unlockMixerCallback();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbEditPattUp() {
+pub unsafe fn pbEditPattUp() {
     withAudioLocked(|| unsafe {
         if song.pattNum < 255 {
             song.pattNum += 1;
@@ -1762,8 +1665,7 @@ pub unsafe extern "C" fn pbEditPattUp() {
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbEditPattDown() {
+pub unsafe fn pbEditPattDown() {
     withAudioLocked(|| unsafe {
         if song.pattNum > 0 {
             song.pattNum -= 1;
@@ -1772,8 +1674,7 @@ pub unsafe extern "C" fn pbEditPattDown() {
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbPattLenUp() {
+pub unsafe fn pbPattLenUp() {
     let numRows = patternNumRows[editor.editPattern as usize] as u16;
     if numRows as usize >= MAX_PATT_LEN {
         return;
@@ -1789,8 +1690,7 @@ pub unsafe extern "C" fn pbPattLenUp() {
     });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbPattLenDown() {
+pub unsafe fn pbPattLenDown() {
     let numRows = patternNumRows[editor.editPattern as usize] as u16;
     if numRows <= 1 {
         return;
@@ -1808,8 +1708,7 @@ pub unsafe extern "C" fn pbPattLenDown() {
 
 /* -------------------------------- drawing ------------------------------ */
 
-#[no_mangle]
-pub unsafe extern "C" fn drawPosEdNums(songPos: i16) {
+pub unsafe fn drawPosEdNums(songPos: i16) {
     let mut songPos = songPos;
     if songPos as i32 >= song.songLength as i32 {
         songPos = (song.songLength as i32 - 1) as i16;
@@ -1861,20 +1760,17 @@ pub unsafe extern "C" fn drawPosEdNums(songPos: i16) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawSongLength() {
+pub unsafe fn drawSongLength() {
     let (x, y) = if ui.extendedPatternEditor { (165, 5) } else { (59, 52) };
     hexOutBg(x, y, PAL_FORGRND, PAL_DESKTOP, song.songLength as u8 as u32, 2);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawSongLoopStart() {
+pub unsafe fn drawSongLoopStart() {
     let (x, y) = if ui.extendedPatternEditor { (165, 19) } else { (59, 64) };
     hexOutBg(x, y, PAL_FORGRND, PAL_DESKTOP, song.songLoopStart as u8 as u32, 2);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawSongBPM(val: u16) {
+pub unsafe fn drawSongBPM(val: u16) {
     if ui.extendedPatternEditor {
         return;
     }
@@ -1882,8 +1778,7 @@ pub unsafe extern "C" fn drawSongBPM(val: u16) {
     textOutFixed(145, 36, PAL_FORGRND, PAL_DESKTOP, dec3StrTab[val.min(255) as usize].0);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawSongSpeed(val: u16) {
+pub unsafe fn drawSongSpeed(val: u16) {
     if ui.extendedPatternEditor {
         return;
     }
@@ -1891,31 +1786,26 @@ pub unsafe extern "C" fn drawSongSpeed(val: u16) {
     textOutFixed(152, 50, PAL_FORGRND, PAL_DESKTOP, dec2StrTab[val.min(99) as usize].0);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawEditPattern(editPattern: u16) {
+pub unsafe fn drawEditPattern(editPattern: u16) {
     let (x, y) = if ui.extendedPatternEditor { (252, 39) } else { (237, 36) };
     hexOutBg(x, y, PAL_FORGRND, PAL_DESKTOP, editPattern as u32, 2);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawPatternLength(editPattern: u16) {
+pub unsafe fn drawPatternLength(editPattern: u16) {
     let (x, y) = if ui.extendedPatternEditor { (326, 39) } else { (230, 50) };
     hexOutBg(x, y, PAL_FORGRND, PAL_DESKTOP, patternNumRows[editPattern as usize] as u16 as u32, 3);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawGlobalVol(val: u16) {
+pub unsafe fn drawGlobalVol(val: u16) {
     let y = if ui.extendedPatternEditor { 56 } else { 80 };
     textOutFixed(87, y, PAL_FORGRND, PAL_DESKTOP, dec2StrTab[val as usize].0);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawIDAdd() {
+pub unsafe fn drawIDAdd() {
     textOutFixed(152, 64, PAL_FORGRND, PAL_DESKTOP, dec2StrTab[editor.editRowSkip as usize].0);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn resetPlaybackTime() {
+pub unsafe fn resetPlaybackTime() {
     song.playbackSecondsFrac56fp = 0;
     song.playbackSeconds = 0;
     last_TimeH = 0;
@@ -1923,8 +1813,7 @@ pub unsafe extern "C" fn resetPlaybackTime() {
     last_TimeS = 0;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawPlaybackTime() {
+pub unsafe fn drawPlaybackTime() {
     if songPlaying {
         let mut seconds = read_volatile(addr_of!(song.playbackSeconds));
 
@@ -1945,15 +1834,13 @@ pub unsafe extern "C" fn drawPlaybackTime() {
     textOutFixed(x + 40, y, PAL_FORGRND, PAL_DESKTOP, dec2StrTab[last_TimeS as usize].0);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawSongName() {
+pub unsafe fn drawSongName() {
     drawFramework(421, 155, 166, 18, FRAMEWORK_TYPE1);
     drawFramework(423, 157, 162, 14, FRAMEWORK_TYPE2);
     drawTextBox(TB_SONG_NAME);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn changeLogoType(logoType: u8) {
+pub unsafe fn changeLogoType(logoType: u8) {
     let p = &mut pushButtons[PB_LOGO as usize];
     p.bitmapFlag = true;
 
@@ -1964,8 +1851,7 @@ pub unsafe extern "C" fn changeLogoType(logoType: u8) {
     drawPushButton(PB_LOGO);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn changeBadgeType(badgeType: u8) {
+pub unsafe fn changeBadgeType(badgeType: u8) {
     let p = &mut pushButtons[PB_BADGE as usize];
     p.bitmapFlag = true;
 
@@ -1978,8 +1864,7 @@ pub unsafe extern "C" fn changeBadgeType(badgeType: u8) {
 
 /* -------------------------- instrument switcher ------------------------ */
 
-#[no_mangle]
-pub unsafe extern "C" fn updateInstrumentSwitcher() {
+pub unsafe fn updateInstrumentSwitcher() {
     if ui.aboutScreenShown || ui.configScreenShown || ui.helpScreenShown || ui.nibblesShown {
         return; // don't redraw instrument switcher when it's not shown!
     }
@@ -2076,8 +1961,7 @@ pub unsafe extern "C" fn updateInstrumentSwitcher() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showInstrumentSwitcher() {
+pub unsafe fn showInstrumentSwitcher() {
     if !ui.instrSwitcherShown {
         return;
     }
@@ -2131,8 +2015,7 @@ pub unsafe extern "C" fn showInstrumentSwitcher() {
     showPushButton(PB_SWAP_BANK);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideInstrumentSwitcher() {
+pub unsafe fn hideInstrumentSwitcher() {
     for i in 0..16 {
         hidePushButton(PB_RANGE1 + i);
     }
@@ -2151,8 +2034,7 @@ pub unsafe extern "C" fn hideInstrumentSwitcher() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbSwapInstrBank() {
+pub unsafe fn pbSwapInstrBank() {
     editor.instrBankSwapped ^= true;
 
     if editor.instrBankSwapped {
@@ -2183,8 +2065,7 @@ unsafe fn setInstrBank(bank: u8) {
 macro_rules! bank_fns {
     ($($name:ident: $bank:expr;)*) => {
         $(
-            #[no_mangle]
-            pub unsafe extern "C" fn $name() {
+            pub unsafe fn $name() {
                 setInstrBank($bank);
             }
         )*
@@ -2210,8 +2091,7 @@ bank_fns! {
     pbSetInstrBank16: 15;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setNewInstr(ins: i16) {
+pub unsafe fn setNewInstr(ins: i16) {
     if ins as i32 <= MAX_INST as i32 {
         editor.curInstr = ins as u8;
         updateTextBoxPointers();
@@ -2220,13 +2100,11 @@ pub unsafe extern "C" fn setNewInstr(ins: i16) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sampleListScrollUp() {
+pub unsafe fn sampleListScrollUp() {
     scrollBarScrollUp(SB_SAMPLE_LIST, 1);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sampleListScrollDown() {
+pub unsafe fn sampleListScrollDown() {
     scrollBarScrollDown(SB_SAMPLE_LIST, 1);
 }
 
@@ -2302,8 +2180,7 @@ unsafe fn zapInstrs() {
     unlockMixerCallback();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbZap() {
+pub unsafe fn pbZap() {
     let choice = okBox(3, c"System request".as_ptr(), c"What do you want to clear?".as_ptr(), None);
 
     match choice {
@@ -2324,8 +2201,7 @@ pub unsafe extern "C" fn pbZap() {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sbSmpBankPos(pos: u32) {
+pub unsafe fn sbSmpBankPos(pos: u32) {
     if editor.sampleBankOffset as u32 != pos {
         editor.sampleBankOffset = pos as u8;
 
@@ -2334,20 +2210,17 @@ pub unsafe extern "C" fn sbSmpBankPos(pos: u32) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbToggleLogo() {
+pub unsafe fn pbToggleLogo() {
     config.id_FastLogo ^= 1;
     changeLogoType(config.id_FastLogo);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn pbToggleBadge() {
+pub unsafe fn pbToggleBadge() {
     config.id_TritonProd ^= 1;
     changeBadgeType(config.id_TritonProd);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn resetChannelOffset() {
+pub unsafe fn resetChannelOffset() {
     ui.pattChanScrollShown = song.numChannels > getMaxVisibleChannels() as i32;
     cursor.object = CURSOR_NOTE;
     cursor.ch = 0;
@@ -2357,8 +2230,7 @@ pub unsafe extern "C" fn resetChannelOffset() {
 
 /* --------------------------- shrink/expand ----------------------------- */
 
-#[no_mangle]
-pub unsafe extern "C" fn shrinkPattern() {
+pub unsafe fn shrinkPattern() {
     pauseMusic();
     let curPattern = read_volatile(addr_of!(editor.editPattern));
     let numRows = patternNumRows[curPattern as usize];
@@ -2405,8 +2277,7 @@ pub unsafe extern "C" fn shrinkPattern() {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn expandPattern() {
+pub unsafe fn expandPattern() {
     pauseMusic();
     let curPattern = read_volatile(addr_of!(editor.editPattern));
     let numRows = patternNumRows[curPattern as usize];

@@ -8,32 +8,25 @@
 mod none {
     use std::ffi::c_char;
 
-    pub type MidiCallback = extern "C" fn(message: *const u8, size: usize);
+    pub type MidiCallback = fn(message: *const u8, size: usize);
 
-    #[no_mangle]
-    pub extern "C" fn ft2rs_midi_in_init() -> bool {
+    pub fn ft2rs_midi_in_init() -> bool {
         false
     }
-    #[no_mangle]
-    pub extern "C" fn ft2rs_midi_in_free() {}
-    #[no_mangle]
-    pub extern "C" fn ft2rs_midi_in_is_init() -> bool {
+    pub fn ft2rs_midi_in_free() {}
+    pub fn ft2rs_midi_in_is_init() -> bool {
         false
     }
-    #[no_mangle]
-    pub extern "C" fn ft2rs_midi_in_port_count() -> u32 {
+    pub fn ft2rs_midi_in_port_count() -> u32 {
         0
     }
-    #[no_mangle]
-    pub extern "C" fn ft2rs_midi_in_port_name(_port: u32) -> *mut c_char {
+    pub fn ft2rs_midi_in_port_name(_port: u32) -> *mut c_char {
         std::ptr::null_mut()
     }
-    #[no_mangle]
-    pub extern "C" fn ft2rs_midi_in_open(_port: u32, _callback: MidiCallback) -> bool {
+    pub fn ft2rs_midi_in_open(_port: u32, _callback: MidiCallback) -> bool {
         false
     }
-    #[no_mangle]
-    pub extern "C" fn ft2rs_midi_in_close() {}
+    pub fn ft2rs_midi_in_close() {}
 }
 #[cfg(not(feature = "midi"))]
 pub use none::*;
@@ -50,7 +43,7 @@ use midir::{Ignore, MidiInput, MidiInputConnection};
 const CLIENT_NAME: &str = "FT2 Clone";
 const PORT_NAME: &str = "FT2 Clone MIDI Port";
 
-pub type MidiCallback = extern "C" fn(message: *const u8, size: usize);
+pub type MidiCallback = fn(message: *const u8, size: usize);
 
 struct State {
     /// Kept open for enumerating ports while a connection is active.
@@ -68,8 +61,7 @@ fn lock() -> std::sync::MutexGuard<'static, Option<State>> {
     STATE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-#[no_mangle]
-pub extern "C" fn ft2rs_midi_in_init() -> bool {
+pub fn ft2rs_midi_in_init() -> bool {
     let mut st = lock();
     if st.is_some() {
         return true;
@@ -83,26 +75,22 @@ pub extern "C" fn ft2rs_midi_in_init() -> bool {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn ft2rs_midi_in_free() {
+pub fn ft2rs_midi_in_free() {
     // Dropping the connection closes it.
     *lock() = None;
 }
 
-#[no_mangle]
-pub extern "C" fn ft2rs_midi_in_is_init() -> bool {
+pub fn ft2rs_midi_in_is_init() -> bool {
     lock().is_some()
 }
 
-#[no_mangle]
-pub extern "C" fn ft2rs_midi_in_port_count() -> u32 {
+pub fn ft2rs_midi_in_port_count() -> u32 {
     lock().as_ref().map_or(0, |s| s.enumerator.port_count() as u32)
 }
 
 /// Returns a `malloc`'d, NUL-terminated UTF-8 name (caller frees with `free`),
 /// or NULL on error.
-#[no_mangle]
-pub extern "C" fn ft2rs_midi_in_port_name(port: u32) -> *mut c_char {
+pub fn ft2rs_midi_in_port_name(port: u32) -> *mut c_char {
     let st = lock();
     let Some(s) = st.as_ref() else { return std::ptr::null_mut() };
     let ports = s.enumerator.ports();
@@ -122,8 +110,7 @@ pub extern "C" fn ft2rs_midi_in_port_name(port: u32) -> *mut c_char {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn ft2rs_midi_in_open(port: u32, callback: MidiCallback) -> bool {
+pub fn ft2rs_midi_in_open(port: u32, callback: MidiCallback) -> bool {
     let mut st = lock();
     let Some(s) = st.as_mut() else { return false };
     s.conn = None;
@@ -147,8 +134,7 @@ pub extern "C" fn ft2rs_midi_in_open(port: u32, callback: MidiCallback) -> bool 
     }
 }
 
-#[no_mangle]
-pub extern "C" fn ft2rs_midi_in_close() {
+pub fn ft2rs_midi_in_close() {
     if let Some(s) = lock().as_mut() {
         if let Some(c) = s.conn.take() {
             c.close();

@@ -9,7 +9,7 @@
 //! messages, the unhandled exception filter) are in `ft2_events_win32.rs`;
 //! they call ft2_crashBackup() here.
 //!
-//! Difference from the C (see C_BUGS.md): setupCrashHandler() also called
+//! Difference from the C: setupCrashHandler() also called
 //! `sigaction(SIGILL | SIGABRT | SIGFPE | SIGSEGV, ...)`, i.e. signal 15
 //! (SIGTERM), so the first SIGTERM was caught (and ignored) instead of
 //! terminating the program.
@@ -103,8 +103,7 @@ impl SdlEvent {
 
 static mut backupMadeAfterCrash: bool = false;
 
-#[no_mangle]
-pub unsafe extern "C" fn readInput() {
+pub unsafe fn readInput() {
     readMouseXY();
     readKeyModifiers();
     setSyncedReplayerVars();
@@ -112,8 +111,7 @@ pub unsafe extern "C" fn readInput() {
 }
 
 /// An okBox() requested by another thread (okBoxThreadSafe()).
-#[no_mangle]
-pub unsafe extern "C" fn handleThreadEvents() {
+pub unsafe fn handleThreadEvents() {
     if read_volatile(addr_of!(okBoxData.active)) {
         okBoxData.returnData = okBox(okBoxData.r#type, okBoxData.headline, okBoxData.text, okBoxData.checkBoxCallback);
         write_volatile(addr_of_mut!(okBoxData.active), false);
@@ -121,8 +119,7 @@ pub unsafe extern "C" fn handleThreadEvents() {
 }
 
 /// The work other threads leave for the main loop.
-#[no_mangle]
-pub unsafe extern "C" fn handleEvents() {
+pub unsafe fn handleEvents() {
     // (HAS_MIDI) called after MIDI has been initialized
     if read_volatile(addr_of!(midi.rescanDevicesFlag)) {
         write_volatile(addr_of_mut!(midi.rescanDevicesFlag), false);
@@ -212,8 +209,7 @@ unsafe fn chdirOk(path: *const Unichar) -> bool {
 
 /// After a crash: saves the song as "backupNNN.xm" (the first free name) in
 /// the module directory and shows the crash message, once.
-#[no_mangle]
-pub unsafe extern "C" fn ft2_crashBackup() {
+pub unsafe fn ft2_crashBackup() {
     const BACKUP_FILES_TO_TRY: i32 = 1000;
 
     if backupMadeAfterCrash {
@@ -254,8 +250,7 @@ extern "C" fn exceptionHandler(_signal: c_int) {
     unsafe { ft2_crashBackup() };
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setupCrashHandler() {
+pub unsafe fn setupCrashHandler() {
     #[cfg(windows)]
     crate::ft2_events_win32::setupCrashHandlerWin32();
 
@@ -275,8 +270,7 @@ pub unsafe extern "C" fn setupCrashHandler() {
 }
 
 /// Keeps the frame timing right when the window is hidden, shown or minimized.
-#[no_mangle]
-pub unsafe extern "C" fn handleWaitVblQuirk(event: *mut SdlEvent) {
+pub unsafe fn handleWaitVblQuirk(event: *mut SdlEvent) {
     let event = &*event;
     if event.kind() != SDL_WINDOWEVENT {
         return;

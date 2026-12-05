@@ -7,8 +7,7 @@
 //! position) to two sync queues, timestamped with when the audio will
 //! actually be heard. The main thread pops them in sync with the display.
 //!
-//! Globals keep their C names and layouts (checked by `ft2_layout`) because
-//! the C code still reads them. Fields that are `volatile` in C are accessed
+//! Fields that are `volatile` in C are accessed
 //! with volatile reads/writes ([`vread`]/[`vwrite`]); everything else is
 //! guarded the C way, by locking the SDL audio device.
 
@@ -25,6 +24,10 @@ use crate::ft2_structs::{editor, ui};
 use crate::mixer::ft2_mix::{madd, mixFuncTab, MixFunc, Voice, INTERPOLATION_SINC16, INTERPOLATION_SINC8, MIXER_FRAC_BITS, MIXER_FRAC_MASK, MAX_LEFT_TAPS, NUM_INTERPOLATORS};
 use crate::mixer::ft2_windowed_sinc::setWindowedSincIntrpTable;
 use crate::widgets::sysreqs::showErrorMsg;
+use crate::ft2_config::{setConfigAudioRadioButtonStates, showConfigScreen};
+use crate::ft2_wav_renderer::{setWavRenderBitDepth, setWavRenderFrequency, updateWavRendererSettings};
+use crate::widgets::scrollbars::drawScrollBar;
+use crate::widgets::sysreqs::okBox;
 
 pub const DEFAULT_AUDIO_FREQ: u32 = 48000;
 pub const MIN_AUDIO_FREQ: u32 = 44100;
@@ -160,7 +163,7 @@ pub struct ChSync {
 /*                               C INTERFACE                               */
 /* ----------------------------------------------------------------------- */
 
-/// `SDL_AudioSpec` (SDL_audio.h), layout checked in `ft2_layout`.
+/// `SDL_AudioSpec` (SDL_audio.h), handed to SDL.
 #[repr(C)]
 pub struct SdlAudioSpec {
     pub freq: c_int,
@@ -187,22 +190,10 @@ extern "C" {
     fn SDL_GetError() -> *const c_char;
     fn SDL_GetPerformanceCounter() -> u64;
 
-    // libc (strings handed to/from C are malloc'd)
+    // libc
     fn strdup(s: *const c_char) -> *mut c_char;
     fn free(p: *mut c_void);
     fn calloc(n: usize, size: usize) -> *mut c_void;
-
-    // config (ft2_audio_shim.c)
-    // C enum values
-
-    // GUI, scopes, WAV renderer
-    fn okBox(type_: i16, headline: *const c_char, text: *const c_char, checkBoxCallback: Option<extern "C" fn()>) -> i16;
-    fn drawScrollBar(scrollBarID: u16);
-    fn showConfigScreen();
-    fn setConfigAudioRadioButtonStates();
-    fn setWavRenderFrequency(freq: i32);
-    fn setWavRenderBitDepth(bitDepth: u8);
-    fn updateWavRendererSettings();
 }
 
 /* ----------------------------------------------------------------------- */
@@ -222,21 +213,14 @@ static mut fPrngStateR: f32 = 0.0;
 static mut voice: [Voice; MAX_CHANNELS * 2] = unsafe { std::mem::zeroed() };
 
 // globalized (read by C)
-#[no_mangle]
 pub static mut audio: Audio = unsafe { std::mem::zeroed() };
-#[no_mangle]
 pub static mut pattSyncEntry: *mut PattSyncData = std::ptr::null_mut();
-#[no_mangle]
 pub static mut chSyncEntry: *mut ChSyncData = std::ptr::null_mut();
-#[no_mangle]
 pub static mut chSync: ChSync = unsafe { std::mem::zeroed() };
-#[no_mangle]
 pub static mut pattSync: PattSync = unsafe { std::mem::zeroed() };
 /* volatile */
-#[no_mangle]
 pub static mut pattQueueClearing: bool = false;
 /* volatile */
-#[no_mangle]
 pub static mut chQueueClearing: bool = false;
 
 /// `CLAMP()` from ft2_header.h (same comparison order, so NaN passes through)
@@ -255,8 +239,7 @@ fn clamp<T: PartialOrd>(x: T, low: T, high: T) -> T {
 /*                                VOICES                                   */
 /* ----------------------------------------------------------------------- */
 
-#[no_mangle]
-pub unsafe extern "C" fn stopVoice(i: i32) {
+pub unsafe fn stopVoice(i: i32) {
     for idx in [i as usize, MAX_CHANNELS + i as usize] {
         // also clears the "fade out" voice
         voice[idx] = std::mem::zeroed();
@@ -265,8 +248,7 @@ pub unsafe extern "C" fn stopVoice(i: i32) {
 }
 
 /// Only call this from the main input/video thread.
-#[no_mangle]
-pub unsafe extern "C" fn setNewAudioSettings() -> bool {
+pub unsafe fn setNewAudioSettings() -> bool {
     pauseAudio();
 
     if !setupAudio(CONFIG_HIDE_ERRORS) {
@@ -310,8 +292,7 @@ pub unsafe extern "C" fn setNewAudioSettings() -> bool {
 }
 
 /// amp = 1..32, masterVol = 0..256
-#[no_mangle]
-pub unsafe extern "C" fn setAudioAmp(amp: i16, masterVol: i16, bitDepth32Flag: bool) {
+pub unsafe fn setAudioAmp(amp: i16, masterVol: i16, bitDepth32Flag: bool) {
     let amp = clamp(amp, 1, 32);
     let master_vol = clamp(masterVol, 0, 256);
 
@@ -333,21 +314,18 @@ unsafe fn update_master_vol(vol: i16) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn decreaseMasterVol() {
+pub unsafe fn decreaseMasterVol() {
     let v = config.masterVol;
     update_master_vol(if v >= 16 { v - 16 } else { 0 });
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn increaseMasterVol() {
+pub unsafe fn increaseMasterVol() {
     let v = config.masterVol;
     update_master_vol(if v < 256 - 16 { v + 16 } else { 256 });
 }
 
 /// For song-to-WAV rendering.
-#[no_mangle]
-pub unsafe extern "C" fn setNewAudioFreq(freq: u32) {
+pub unsafe fn setNewAudioFreq(freq: u32) {
     if freq == 0 {
         return;
     }
@@ -359,14 +337,12 @@ pub unsafe extern "C" fn setNewAudioFreq(freq: u32) {
 }
 
 /// For song-to-WAV rendering.
-#[no_mangle]
-pub unsafe extern "C" fn setBackOldAudioFreq() {
+pub unsafe fn setBackOldAudioFreq() {
     audio.freq = oldAudioFreq;
     calcReplayerVars(FT2_REF_AUDIO_RATE, audio.freq as i32);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setMixerBPM(bpm: i32) {
+pub unsafe fn setMixerBPM(bpm: i32) {
     if bpm < MIN_BPM as i32 || bpm > MAX_BPM as i32 {
         return;
     }
@@ -382,22 +358,19 @@ pub unsafe extern "C" fn setMixerBPM(bpm: i32) {
     tickTimeLenFrac = audio.tickTimeFracTab[i];
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn audioSetVolRamp(volRamp: bool) {
+pub unsafe fn audioSetVolRamp(volRamp: bool) {
     lockMixerCallback();
     vwrite!(audio.volumeRampingFlag, volRamp);
     unlockMixerCallback();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn audioSetInterpolationType(interpolationType: u8) {
+pub unsafe fn audioSetInterpolationType(interpolationType: u8) {
     lockMixerCallback();
     vwrite!(audio.interpolationType, interpolationType);
     unlockMixerCallback();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn calcPanningTable() {
+pub unsafe fn calcPanningTable() {
     for i in 0..=256 {
         // bit-accurate to how FT2 calculates it
         let ft2_sqrt_pan = (65536.0 * (i as f64 * (1.0 / 256.0)).sqrt()).round() as i32;
@@ -519,8 +492,7 @@ unsafe fn voice_trigger(ch: usize, s: *const Sample, position: i32) {
     (*v).active = true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn resetRampVolumes() {
+pub unsafe fn resetRampVolumes() {
     for i in 0..song.numChannels.max(0) as usize {
         let v = addr_of_mut!(voice[i]);
         (*v).fCurrVolumeL = (*v).fTargetVolumeL;
@@ -531,8 +503,7 @@ pub unsafe extern "C" fn resetRampVolumes() {
 
 /// Apply the replayer's per-channel changes (volume, panning, pitch,
 /// triggers) to the voices.
-#[no_mangle]
-pub unsafe extern "C" fn updateVoices() {
+pub unsafe fn updateVoices() {
     for i in 0..song.numChannels.max(0) as usize {
         let ch = addr_of_mut!(channel[i]);
         let v = addr_of_mut!(voice[i]);
@@ -583,8 +554,7 @@ pub unsafe extern "C" fn updateVoices() {
 /*                          OUTPUT / DITHERING                             */
 /* ----------------------------------------------------------------------- */
 
-#[no_mangle]
-pub unsafe extern "C" fn resetAudioDither() {
+pub unsafe fn resetAudioDither() {
     randSeed = INITIAL_DITHER_SEED;
     fPrngStateL = 0.0;
     fPrngStateR = 0.0;
@@ -727,8 +697,7 @@ unsafe fn do_channel_mixing(buffer_position: i32, samples_to_mix: i32) {
 }
 
 /// Used for song-to-WAV rendering.
-#[no_mangle]
-pub unsafe extern "C" fn mixReplayerTickToBuffer(samplesToMix: u32, stream: *mut c_void, bitDepth: u8) {
+pub unsafe fn mixReplayerTickToBuffer(samplesToMix: u32, stream: *mut c_void, bitDepth: u8) {
     do_channel_mixing(0, samplesToMix as i32);
 
     // normalize mix buffer and send to audio stream
@@ -763,16 +732,14 @@ fn queue_read_size(read_pos: i32, write_pos: i32) -> i32 {
 macro_rules! sync_queue {
     ($queue:ident, $clearing:ident, $Data:ty,
      $read_size:ident, $write_size:ident, $push:ident, $pop:ident, $peek:ident, $timestamp:ident) => {
-        #[no_mangle]
-        pub unsafe extern "C" fn $read_size() -> i32 {
+        pub unsafe fn $read_size() -> i32 {
             while vread!($clearing) {
                 std::hint::spin_loop();
             }
             queue_read_size(vread!($queue.readPos), vread!($queue.writePos))
         }
 
-        #[no_mangle]
-        pub unsafe extern "C" fn $write_size() -> i32 {
+        pub unsafe fn $write_size() -> i32 {
             let read_pos = vread!($queue.readPos);
             let write_pos = vread!($queue.writePos);
 
@@ -806,8 +773,7 @@ macro_rules! sync_queue {
             true
         }
 
-        #[no_mangle]
-        pub unsafe extern "C" fn $pop() -> bool {
+        pub unsafe fn $pop() -> bool {
             if $read_size() == 0 {
                 return false;
             }
@@ -816,8 +782,7 @@ macro_rules! sync_queue {
             true
         }
 
-        #[no_mangle]
-        pub unsafe extern "C" fn $peek() -> *mut $Data {
+        pub unsafe fn $peek() -> *mut $Data {
             if $read_size() == 0 {
                 return std::ptr::null_mut();
             }
@@ -825,8 +790,7 @@ macro_rules! sync_queue {
             addr_of_mut!($queue.data[vread!($queue.readPos) as usize])
         }
 
-        #[no_mangle]
-        pub unsafe extern "C" fn $timestamp() -> u64 {
+        pub unsafe fn $timestamp() -> u64 {
             if $read_size() == 0 {
                 return 0;
             }
@@ -841,8 +805,7 @@ sync_queue!(pattSync, pattQueueClearing, PattSyncData,
 sync_queue!(chSync, chQueueClearing, ChSyncData,
     chQueueReadSize, chQueueWriteSize, ch_queue_push, chQueuePop, chQueuePeek, getChQueueTimestamp);
 
-#[no_mangle]
-pub unsafe extern "C" fn resetSyncQueues() {
+pub unsafe fn resetSyncQueues() {
     pattSync.data[0].timestamp = 0;
     vwrite!(pattSync.readPos, 0);
     vwrite!(pattSync.writePos, 0);
@@ -856,16 +819,14 @@ pub unsafe extern "C" fn resetSyncQueues() {
 /*                           LOCKING / PAUSING                             */
 /* ----------------------------------------------------------------------- */
 
-#[no_mangle]
-pub unsafe extern "C" fn lockAudio() {
+pub unsafe fn lockAudio() {
     if audio.dev != 0 {
         SDL_LockAudioDevice(audio.dev);
     }
     vwrite!(audio.locked, true);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn unlockAudio() {
+pub unsafe fn unlockAudio() {
     if audio.dev != 0 {
         SDL_UnlockAudioDevice(audio.dev);
     }
@@ -873,8 +834,7 @@ pub unsafe extern "C" fn unlockAudio() {
 }
 
 /// Lock audio + clear voices/scopes (for short operations).
-#[no_mangle]
-pub unsafe extern "C" fn lockMixerCallback() {
+pub unsafe fn lockMixerCallback() {
     if !vread!(audio.locked) {
         lockAudio();
     }
@@ -888,8 +848,7 @@ pub unsafe extern "C" fn lockMixerCallback() {
     resetSyncQueues();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn unlockMixerCallback() {
+pub unsafe fn unlockMixerCallback() {
     stopVoices(); // VERY important! prevents potential crashes by purging pointers
 
     if vread!(audio.locked) {
@@ -898,8 +857,7 @@ pub unsafe extern "C" fn unlockMixerCallback() {
 }
 
 /// Lock audio + clear voices/scopes + render silence (for long operations).
-#[no_mangle]
-pub unsafe extern "C" fn pauseAudio() {
+pub unsafe fn pauseAudio() {
     if audioPaused {
         stopVoices(); // VERY important! prevents potential crashes by purging pointers
         return;
@@ -920,8 +878,7 @@ pub unsafe extern "C" fn pauseAudio() {
 }
 
 /// Unlock audio.
-#[no_mangle]
-pub unsafe extern "C" fn resumeAudio() {
+pub unsafe fn resumeAudio() {
     if !audioPaused {
         return;
     }
@@ -1115,8 +1072,7 @@ unsafe fn error_box(msg: &CStr) {
     showErrorMsg(msg);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn setupAudio(showErrorMsg: bool) -> bool {
+pub unsafe fn setupAudio(showErrorMsg: bool) -> bool {
     closeAudio();
 
     let freq = config.audioFreq;
@@ -1256,8 +1212,7 @@ pub unsafe extern "C" fn setupAudio(showErrorMsg: bool) -> bool {
     true
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn closeAudio() {
+pub unsafe fn closeAudio() {
     if audio.dev > 0 {
         SDL_PauseAudioDevice(audio.dev, 1);
         SDL_CloseAudioDevice(audio.dev);

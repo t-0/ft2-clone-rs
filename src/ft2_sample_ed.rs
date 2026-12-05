@@ -6,7 +6,7 @@
 //! extension screen (backwards, sign/byte swap, DC fix, copy/exchange) and
 //! saving a range.
 //!
-//! Differences from the C (see C_BUGS.md):
+//! Differences from the C:
 //! - pasting over a marked range moved the loop points by the copied length
 //!   plus the range length instead of minus it (shifting the loop or
 //!   disabling it);
@@ -139,9 +139,7 @@ static mut dPos2ScrMul: f64 = 0.0;
 static mut dScr2SmpPosMul: f64 = 0.0;
 static mut smpCopySample: Sample = unsafe { std::mem::zeroed() };
 
-#[no_mangle]
 pub static mut smpEd_Rx1: i32 = 0;
-#[no_mangle]
 pub static mut smpEd_Rx2: i32 = 0;
 
 #[inline]
@@ -186,13 +184,8 @@ unsafe fn setWriteSampleFlag() {
     write_volatile(addr_of_mut!(writeSampleFlag), true);
 }
 
-/// Starts `f` on its own thread (tests run it themselves).
+/// Starts `f` on its own thread.
 unsafe fn spawn(name: &str, f: unsafe fn()) -> bool {
-    #[cfg(test)]
-    if let Some(hook) = crate::ft2_sample_ed_features::TEST_SPAWN {
-        hook(f);
-        return true;
-    }
     std::thread::Builder::new().name(name.into()).spawn(move || unsafe { f() }).is_ok()
 }
 
@@ -227,8 +220,7 @@ fn allocSize(length: i32) -> usize {
 }
 
 /// Allocates sample data with padding for branchless interpolation.
-#[no_mangle]
-pub unsafe extern "C" fn allocateSmpData(s: *mut Sample, mut length: i32, sample16Bit: bool) -> bool {
+pub unsafe fn allocateSmpData(s: *mut Sample, mut length: i32, sample16Bit: bool) -> bool {
     if sample16Bit {
         length <<= 1;
     }
@@ -243,8 +235,7 @@ pub unsafe extern "C" fn allocateSmpData(s: *mut Sample, mut length: i32, sample
     true
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn allocateSmpDataPtr(sp: *mut SmpPtr, mut length: i32, sample16Bit: bool) -> bool {
+pub unsafe fn allocateSmpDataPtr(sp: *mut SmpPtr, mut length: i32, sample16Bit: bool) -> bool {
     if sample16Bit {
         length <<= 1;
     }
@@ -260,8 +251,7 @@ pub unsafe extern "C" fn allocateSmpDataPtr(sp: *mut SmpPtr, mut length: i32, sa
 }
 
 /// Reallocates sample data with padding for branchless interpolation.
-#[no_mangle]
-pub unsafe extern "C" fn reallocateSmpData(s: *mut Sample, mut length: i32, sample16Bit: bool) -> bool {
+pub unsafe fn reallocateSmpData(s: *mut Sample, mut length: i32, sample16Bit: bool) -> bool {
     if (*s).origDataPtr.is_null() {
         return allocateSmpData(s, length, sample16Bit);
     }
@@ -280,44 +270,12 @@ pub unsafe extern "C" fn reallocateSmpData(s: *mut Sample, mut length: i32, samp
     true
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn reallocateSmpDataPtr(sp: *mut SmpPtr, mut length: i32, sample16Bit: bool) -> bool {
-    if (*sp).origPtr.is_null() {
-        return allocateSmpDataPtr(sp, length, sample16Bit);
-    }
-
-    if sample16Bit {
-        length <<= 1;
-    }
-
-    let newPtr = realloc((*sp).origPtr as *mut c_void, allocSize(length)) as *mut i8;
-    if newPtr.is_null() {
-        return false;
-    }
-
-    (*sp).origPtr = newPtr;
-    (*sp).ptr = newPtr.add(SMP_DAT_OFFSET);
-    true
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn setSmpDataPtr(s: *mut Sample, sp: *mut SmpPtr) {
+pub unsafe fn setSmpDataPtr(s: *mut Sample, sp: *mut SmpPtr) {
     (*s).origDataPtr = (*sp).origPtr;
     (*s).dataPtr = (*sp).ptr;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn freeSmpDataPtr(sp: *mut SmpPtr) {
-    if !(*sp).origPtr.is_null() {
-        free((*sp).origPtr as *mut c_void);
-        (*sp).origPtr = null_mut();
-    }
-
-    (*sp).ptr = null_mut();
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn freeSmpData(s: *mut Sample) {
+pub unsafe fn freeSmpData(s: *mut Sample) {
     if !(*s).origDataPtr.is_null() {
         free((*s).origDataPtr as *mut c_void);
         (*s).origDataPtr = null_mut();
@@ -327,8 +285,7 @@ pub unsafe extern "C" fn freeSmpData(s: *mut Sample) {
     (*s).isFixed = false;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn cloneSample(src: *mut Sample, dst: *mut Sample) -> bool {
+pub unsafe fn cloneSample(src: *mut Sample, dst: *mut Sample) -> bool {
     freeSmpData(dst);
 
     if src.is_null() {
@@ -361,8 +318,7 @@ pub unsafe extern "C" fn cloneSample(src: *mut Sample, dst: *mut Sample) -> bool
     true
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn getCurSample() -> *mut Sample {
+pub unsafe fn getCurSample() -> *mut Sample {
     if editor.curInstr == 0 || instr[editor.curInstr as usize].is_null() {
         return null_mut();
     }
@@ -381,8 +337,7 @@ unsafe fn curSampleWithData() -> Option<&'static mut Sample> {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sanitizeSample(s: *mut Sample) {
+pub unsafe fn sanitizeSample(s: *mut Sample) {
     if s.is_null() {
         return;
     }
@@ -536,8 +491,7 @@ unsafe fn fixSampleT<T: Point>(s: &mut Sample, p: *mut T, taps: *mut T, loopType
 }
 
 /// Modifies samples before index 0, and after loop/end (for branchless mixer interpolation).
-#[no_mangle]
-pub unsafe extern "C" fn fixSample(s: *mut Sample) {
+pub unsafe fn fixSample(s: *mut Sample) {
     let s = &mut *s;
     if s.dataPtr.is_null() || s.length <= 0 {
         s.isFixed = false;
@@ -567,8 +521,7 @@ pub unsafe extern "C" fn fixSample(s: *mut Sample) {
 }
 
 /// Restores interpolation tap samples after loop/end.
-#[no_mangle]
-pub unsafe extern "C" fn unfixSample(s: *mut Sample) {
+pub unsafe fn unfixSample(s: *mut Sample) {
     let s = &mut *s;
     if s.dataPtr.is_null() || !s.isFixed {
         return; // empty sample or not fixed (f.ex. no loop)
@@ -589,8 +542,7 @@ pub unsafe extern "C" fn unfixSample(s: *mut Sample) {
     s.isFixed = false;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn getSampleValue(smpData: *mut i8, position: i32, sample16Bit: bool) -> f64 {
+pub unsafe fn getSampleValue(smpData: *mut i8, position: i32, sample16Bit: bool) -> f64 {
     if smpData.is_null() {
         return 0.0;
     }
@@ -602,8 +554,7 @@ pub unsafe extern "C" fn getSampleValue(smpData: *mut i8, position: i32, sample1
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn putSampleValue(smpData: *mut i8, position: i32, dSample: f64, sample16Bit: bool) {
+pub unsafe fn putSampleValue(smpData: *mut i8, position: i32, dSample: f64, sample16Bit: bool) {
     let sample = dSample.round() as i32;
 
     if sample16Bit {
@@ -614,8 +565,7 @@ pub unsafe extern "C" fn putSampleValue(smpData: *mut i8, position: i32, dSample
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn clearCopyBuffer() {
+pub unsafe fn clearCopyBuffer() {
     if !smpCopyBuff.is_null() {
         free(smpCopyBuff as *mut c_void);
         smpCopyBuff = null_mut();
@@ -626,18 +576,15 @@ pub unsafe extern "C" fn clearCopyBuffer() {
     smpCopyDidCopyWholeSample = false;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn getSampleRangeStart() -> i32 {
+pub unsafe fn getSampleRangeStart() -> i32 {
     smpEd_Rx1
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn getSampleRangeEnd() -> i32 {
+pub unsafe fn getSampleRangeEnd() -> i32 {
     smpEd_Rx2
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn getSampleRangeLength() -> i32 {
+pub unsafe fn getSampleRangeLength() -> i32 {
     smpEd_Rx2.wrapping_sub(smpEd_Rx1)
 }
 
@@ -801,8 +748,7 @@ unsafe fn copySampleThread() {
 }
 
 /// Copy sample from srcInstr->srcSmp to curInstr->curSmp.
-#[no_mangle]
-pub unsafe extern "C" fn copySmp() {
+pub unsafe fn copySmp() {
     if editor.curInstr == 0 || (editor.curInstr == editor.srcInstr && editor.curSmp == editor.srcSmp) {
         return;
     }
@@ -811,8 +757,7 @@ pub unsafe extern "C" fn copySmp() {
 }
 
 /// dstSmp <-> srcSmp (of the current instrument)
-#[no_mangle]
-pub unsafe extern "C" fn xchgSmp() {
+pub unsafe fn xchgSmp() {
     if editor.curInstr == 0
         || (editor.curInstr == editor.srcInstr && editor.curSmp == editor.srcSmp)
         || instr[editor.curInstr as usize].is_null()
@@ -893,8 +838,7 @@ unsafe fn getScaledSample(s: &Sample, index: i32) -> i32 {
     SAMPLE_AREA_Y_CENTER - sample as i32
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sampleLine(x1: i32, x2: i32, y1: i32, y2: i32) {
+pub unsafe fn sampleLine(x1: i32, x2: i32, y1: i32, y2: i32) {
     let dx = x2 - x1;
     let ax = dx.abs() * 2;
     let sx = sgn(dx);
@@ -1116,8 +1060,7 @@ unsafe fn writeWaveform() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn writeSample(forceSmpRedraw: bool) {
+pub unsafe fn writeSample(forceSmpRedraw: bool) {
     // update sample loop points for visuals
     let s = if instr[editor.curInstr as usize].is_null() {
         &(*instr[0]).smp[0]
@@ -1206,8 +1149,7 @@ unsafe fn setSampleRange(start: i32, end: i32) {
     smpEd_Rx2 = scr2SmpPos(end.max(0));
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn updateSampleEditorSample() {
+pub unsafe fn updateSampleEditorSample() {
     smpEd_Rx1 = 0;
     smpEd_Rx2 = 0;
 
@@ -1225,8 +1167,7 @@ pub unsafe extern "C" fn updateSampleEditorSample() {
     writeSample(FORCE_SAMPLE_REDRAW);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn updateSampleEditor() {
+pub unsafe fn updateSampleEditor() {
     if !ui.sampleEditorShown {
         return;
     }
@@ -1276,16 +1217,14 @@ pub unsafe extern "C" fn updateSampleEditor() {
     hexOutBg(536, 362, PAL_FORGRND, PAL_DESKTOP, sampleLength as u32, 8);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sampPlayNoteUp() {
+pub unsafe fn sampPlayNoteUp() {
     if editor.smpEd_NoteNr < 96 {
         editor.smpEd_NoteNr += 1;
         updateSampleEditor();
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sampPlayNoteDown() {
+pub unsafe fn sampPlayNoteDown() {
     if editor.smpEd_NoteNr > 1 {
         editor.smpEd_NoteNr -= 1;
         updateSampleEditor();
@@ -1301,8 +1240,7 @@ unsafe fn curSampleLength() -> i32 {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn scrollSampleDataLeft() {
+pub unsafe fn scrollSampleDataLeft() {
     let sampleLen = curSampleLength();
     if smpEd_ViewSize == 0 || smpEd_ViewSize == sampleLen {
         return;
@@ -1314,8 +1252,7 @@ pub unsafe extern "C" fn scrollSampleDataLeft() {
     updateScrPos();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn scrollSampleDataRight() {
+pub unsafe fn scrollSampleDataRight() {
     let sampleLen = curSampleLength();
     if smpEd_ViewSize == 0 || smpEd_ViewSize == sampleLen {
         return;
@@ -1331,8 +1268,7 @@ pub unsafe extern "C" fn scrollSampleDataRight() {
     updateScrPos();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn scrollSampleData(pos: u32) {
+pub unsafe fn scrollSampleData(pos: u32) {
     let sampleLen = curSampleLength();
     if smpEd_ViewSize == 0 || smpEd_ViewSize == sampleLen {
         return;
@@ -1342,23 +1278,19 @@ pub unsafe extern "C" fn scrollSampleData(pos: u32) {
     updateScrPos();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sampPlayWave() {
+pub unsafe fn sampPlayWave() {
     playSample(cursor.ch, editor.curInstr, editor.curSmp, editor.smpEd_NoteNr, 0, 0);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sampPlayDisplay() {
+pub unsafe fn sampPlayDisplay() {
     playRange(cursor.ch, editor.curInstr, editor.curSmp, editor.smpEd_NoteNr, 0, 0, smpEd_ScrPos, smpEd_ViewSize);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sampPlayRange() {
+pub unsafe fn sampPlayRange() {
     playRange(cursor.ch, editor.curInstr, editor.curSmp, editor.smpEd_NoteNr, 0, 0, smpEd_Rx1, smpEd_Rx2.wrapping_sub(smpEd_Rx1));
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showRange() {
+pub unsafe fn showRange() {
     if editor.curInstr == 0 || instr[editor.curInstr as usize].is_null() {
         return;
     }
@@ -1389,8 +1321,7 @@ unsafe fn curSampleForView() -> Option<&'static mut Sample> {
     (!s.dataPtr.is_null()).then_some(s)
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rangeAll() {
+pub unsafe fn rangeAll() {
     if curSampleForView().is_none() {
         return;
     }
@@ -1457,8 +1388,7 @@ unsafe fn zoomSampleDataOut(mut step: i32, x: i32) {
     updateScrPos();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn mouseZoomSampleDataIn() {
+pub unsafe fn mouseZoomSampleDataIn() {
     if curSampleForView().is_none() {
         return;
     }
@@ -1466,8 +1396,7 @@ pub unsafe extern "C" fn mouseZoomSampleDataIn() {
     zoomSampleDataIn(old_ViewSize.wrapping_add(5) / 10, mouse.x);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn mouseZoomSampleDataOut() {
+pub unsafe fn mouseZoomSampleDataOut() {
     if curSampleForView().is_none() {
         return;
     }
@@ -1475,8 +1404,7 @@ pub unsafe extern "C" fn mouseZoomSampleDataOut() {
     zoomSampleDataOut(old_ViewSize.wrapping_add(5) / 10, mouse.x);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn zoomOut() {
+pub unsafe fn zoomOut() {
     let Some(s) = curSampleForView() else { return };
 
     if old_ViewSize == s.length {
@@ -1499,8 +1427,7 @@ pub unsafe extern "C" fn zoomOut() {
     updateScrPos();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showAll() {
+pub unsafe fn showAll() {
     let Some(s) = curSampleForView() else { return };
 
     smpEd_ScrPos = 0;
@@ -1510,8 +1437,7 @@ pub unsafe extern "C" fn showAll() {
     updateViewSize();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn saveRange() {
+pub unsafe fn saveRange() {
     if curSampleForView().is_none() {
         return;
     }
@@ -1685,8 +1611,7 @@ unsafe fn canCutOrCopy() -> bool {
     !(s.is_null() || (*s).dataPtr.is_null() || (*s).length <= 0 || smpEd_Rx2 == 0 || smpEd_Rx2 < smpEd_Rx1)
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sampCut() {
+pub unsafe fn sampCut() {
     if canCutOrCopy() {
         startThread("sample cut thread", sampCutThread);
     }
@@ -1718,8 +1643,7 @@ unsafe fn sampCopyThread() {
     smpCopyBits = if sample16Bit { 16 } else { 8 };
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sampCopy() {
+pub unsafe fn sampCopy() {
     if canCutOrCopy() {
         startThread("sample copy thread", sampCopyThread);
     }
@@ -1897,8 +1821,7 @@ unsafe fn sampPasteThread() {
     setWriteSampleFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sampPaste() {
+pub unsafe fn sampPaste() {
     if editor.curInstr == 0 || smpEd_Rx2 < smpEd_Rx1 || smpCopyBuff.is_null() || smpCopySize == 0 {
         return;
     }
@@ -1946,8 +1869,7 @@ unsafe fn sampCropThread() {
     setWriteSampleFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sampCrop() {
+pub unsafe fn sampCrop() {
     let Some(s) = curSampleWithData() else { return };
     if smpEd_Rx1 == smpEd_Rx2 {
         return;
@@ -1997,8 +1919,7 @@ unsafe fn xfadePingpong(s: &mut Sample, y1: i32, d1: i32, d2: i32, d3: i32, samp
     resumeAudio();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sampXFade() {
+pub unsafe fn sampXFade() {
     let Some(s) = curSampleWithData() else { return };
 
     // check if the sample has the loop flag enabled
@@ -2161,18 +2082,15 @@ fn enableLoop(s: &mut Sample, loopType: u8) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbSampleNoLoop() {
+pub unsafe fn rbSampleNoLoop() {
     setLoopType(|s| disableLoop(&mut s.flags));
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbSampleForwardLoop() {
+pub unsafe fn rbSampleForwardLoop() {
     setLoopType(|s| enableLoop(s, LOOP_FORWARD));
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbSamplePingpongLoop() {
+pub unsafe fn rbSamplePingpongLoop() {
     setLoopType(|s| enableLoop(s, LOOP_PINGPONG));
 }
 
@@ -2232,8 +2150,7 @@ unsafe fn reinterpretBitDepth(s: &mut Sample, to16: bool) {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbSample8bit() {
+pub unsafe fn rbSample8bit() {
     let Some(s) = curSampleWithData() else { return };
 
     if request(2, c"Pre-convert sample data?") == 1 {
@@ -2274,8 +2191,7 @@ unsafe fn convSmp16Bit() {
     write_volatile(addr_of_mut!(editor.updateCurSmp), true);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn rbSample16bit() {
+pub unsafe fn rbSample16bit() {
     let Some(s) = curSampleWithData() else { return };
 
     if request(2, c"Pre-convert sample data?") == 1 {
@@ -2285,8 +2201,7 @@ pub unsafe extern "C" fn rbSample16bit() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn clearSample() {
+pub unsafe fn clearSample() {
     if curSampleWithData().is_none() {
         return;
     }
@@ -2300,8 +2215,7 @@ pub unsafe extern "C" fn clearSample() {
     setSongModifiedFlag();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sampMinimize() {
+pub unsafe fn sampMinimize() {
     let Some(s) = curSampleWithData() else { return };
 
     if getLoopType(s.flags) == LOOP_DISABLED {
@@ -2335,8 +2249,7 @@ pub unsafe extern "C" fn sampMinimize() {
 
 /* -------------------------- the loop buttons --------------------------- */
 
-#[no_mangle]
-pub unsafe extern "C" fn sampRepeatUp() {
+pub unsafe fn sampRepeatUp() {
     let Some(s) = curSampleWithData() else { return };
 
     let mut loopStart = curSmpLoopStart;
@@ -2357,8 +2270,7 @@ pub unsafe extern "C" fn sampRepeatUp() {
     updateLoopsOnMouseUp = true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sampRepeatDown() {
+pub unsafe fn sampRepeatDown() {
     if curSampleWithData().is_none() {
         return;
     }
@@ -2369,8 +2281,7 @@ pub unsafe extern "C" fn sampRepeatDown() {
     updateLoopsOnMouseUp = true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sampReplenUp() {
+pub unsafe fn sampReplenUp() {
     let Some(s) = curSampleWithData() else { return };
 
     let mut loopLength = curSmpLoopLength.wrapping_add(1);
@@ -2384,8 +2295,7 @@ pub unsafe extern "C" fn sampReplenUp() {
     updateLoopsOnMouseUp = true;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sampReplenDown() {
+pub unsafe fn sampReplenDown() {
     if curSampleWithData().is_none() {
         return;
     }
@@ -2398,8 +2308,7 @@ pub unsafe extern "C" fn sampReplenDown() {
 
 /* ----------------------------- the screen ------------------------------ */
 
-#[no_mangle]
-pub unsafe extern "C" fn hideSampleEditor() {
+pub unsafe fn hideSampleEditor() {
     hideSampleEffectsScreen();
 
     for id in PB_SAMP_SCROLL_LEFT..=PB_SAMP_REPLEN_DOWN {
@@ -2417,8 +2326,7 @@ pub unsafe extern "C" fn hideSampleEditor() {
     hideSprite(SPRITE_RIGHT_LOOP_PIN);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn exitSampleEditor() {
+pub unsafe fn exitSampleEditor() {
     hideSampleEditor();
 
     if ui.sampleEditorExtShown {
@@ -2428,8 +2336,7 @@ pub unsafe extern "C" fn exitSampleEditor() {
     showPatternEditor();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showSampleEditor() {
+pub unsafe fn showSampleEditor() {
     if ui.extendedPatternEditor {
         exitPatternEditorExtended();
     }
@@ -2483,8 +2390,7 @@ pub unsafe extern "C" fn showSampleEditor() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn toggleSampleEditor() {
+pub unsafe fn toggleSampleEditor() {
     hideInstEditor();
 
     if ui.sampleEditorShown {
@@ -2542,8 +2448,7 @@ unsafe fn writeSamplePosLine() {
     smpEd_OldSmpPosLine = -1;
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn handleSamplerRedrawing() {
+pub unsafe fn handleSamplerRedrawing() {
     if !ui.sampleEditorShown || editor.samplingAudioFlag {
         return;
     }
@@ -2687,8 +2592,7 @@ unsafe fn editSampleData(mouseButtonHeld: bool) {
     writeSample(FORCE_SAMPLE_REDRAW);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn handleSampleDataMouseDown(mouseButtonHeld: bool) {
+pub unsafe fn handleSampleDataMouseDown(mouseButtonHeld: bool) {
     if editor.curInstr == 0 {
         return;
     }
@@ -2781,8 +2685,7 @@ pub unsafe extern "C" fn handleSampleDataMouseDown(mouseButtonHeld: bool) {
 
 /* ----------------------- sample editor extension ----------------------- */
 
-#[no_mangle]
-pub unsafe extern "C" fn handleSampleEditorExtRedrawing() {
+pub unsafe fn handleSampleEditorExtRedrawing() {
     hexOutBg(35, 96, PAL_FORGRND, PAL_DESKTOP, smpEd_Rx1 as u32, 8);
     hexOutBg(99, 96, PAL_FORGRND, PAL_DESKTOP, smpEd_Rx2 as u32, 8);
     hexOutBg(99, 110, PAL_FORGRND, PAL_DESKTOP, smpEd_Rx2.wrapping_sub(smpEd_Rx1) as u32, 8);
@@ -2793,8 +2696,7 @@ pub unsafe extern "C" fn handleSampleEditorExtRedrawing() {
     hexOutBg(274, 109, PAL_FORGRND, PAL_DESKTOP, editor.curSmp as u32, 2);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn drawSampleEditorExt() {
+pub unsafe fn drawSampleEditorExt() {
     drawFramework(0, 92, 158, 44, FRAMEWORK_TYPE1);
     drawFramework(0, 136, 158, 37, FRAMEWORK_TYPE1);
     drawFramework(158, 92, 133, 81, FRAMEWORK_TYPE1);
@@ -2817,8 +2719,7 @@ pub unsafe extern "C" fn drawSampleEditorExt() {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn showSampleEditorExt() {
+pub unsafe fn showSampleEditorExt() {
     hideTopScreen();
     showTopScreen(DONT_RESTORE_SCREENS);
 
@@ -2835,8 +2736,7 @@ pub unsafe extern "C" fn showSampleEditorExt() {
     drawSampleEditorExt();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn hideSampleEditorExt() {
+pub unsafe fn hideSampleEditorExt() {
     ui.sampleEditorExtShown = false;
 
     for id in PB_SAMP_EXT_CLEAR_COPYBUF..=PB_SAMP_EXT_MIX_SAMPLE {
@@ -2847,8 +2747,7 @@ pub unsafe extern "C" fn hideSampleEditorExt() {
     drawScopeFramework();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn toggleSampleEditorExt() {
+pub unsafe fn toggleSampleEditorExt() {
     if ui.sampleEditorExtShown {
         hideSampleEditorExt();
     } else {
@@ -2901,8 +2800,7 @@ unsafe fn reverse<T>(p: *mut T, n: i32) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sampleBackwards() {
+pub unsafe fn sampleBackwards() {
     let s = getCurSample();
     if s.is_null() || (*s).dataPtr.is_null() || (*s).length < 2 {
         return;
@@ -2935,8 +2833,7 @@ unsafe fn sampleChangeSignThread() {
     modificationDone();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sampleChangeSign() {
+pub unsafe fn sampleChangeSign() {
     if curSampleWithData().is_some() {
         startThread("sample modification thread", sampleChangeSignThread);
     }
@@ -2963,8 +2860,7 @@ unsafe fn sampleByteSwapThread() {
     modificationDone();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn sampleByteSwap() {
+pub unsafe fn sampleByteSwap() {
     let Some(s) = curSampleWithData() else { return };
 
     if !is16(s) && request(2, c"Byte swapping rarely makes sense on an 8-bit sample. Continue?") != 1 {
@@ -3015,23 +2911,20 @@ unsafe fn fixDCThread() {
     modificationDone();
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn fixDC() {
+pub unsafe fn fixDC() {
     if curSampleWithData().is_some() {
         startThread("sample modification thread", fixDCThread);
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn smpEdStop() {
+pub unsafe fn smpEdStop() {
     // safely kills all voices
     lockMixerCallback();
     unlockMixerCallback();
 }
 
 /// Used for setting new loop points.
-#[no_mangle]
-pub unsafe extern "C" fn testSmpEdMouseUp() {
+pub unsafe fn testSmpEdMouseUp() {
     if !updateLoopsOnMouseUp {
         return;
     }

@@ -1,10 +1,8 @@
 //! Fasttracker II clone — Rust entry point.
 //!
-//! Every module of the C program is ported, and the program has no C in it on
-//! any platform. The C left in `src/` is for the differential tests only (see
-//! `build.rs`). Ported modules live where
-//! the C files they replaced were (e.g. `src/ft2_random.rs` replaced
-//! `src/ft2_random.c`) and keep the same `extern "C"` symbols.
+//! A Rust port of 8bitbubsy's C program; there is no C in it. Each module
+//! replaced the C file of the same name (e.g. `src/ft2_random.rs` replaced
+//! `src/ft2_random.c`) and keeps the C's function and variable names.
 
 // (Windows: a GUI program, no console window, like the C's Visual Studio build)
 #![cfg_attr(windows, windows_subsystem = "windows")]
