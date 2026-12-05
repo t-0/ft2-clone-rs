@@ -1,0 +1,37 @@
+[package]
+name = "ft2-clone"
+version = "2.30.0"
+edition = "2021"
+license = "BSD-3-Clause"
+description = "Fasttracker II clone (incremental Rust port)"
+build = "build.rs"
+
+[[bin]]
+name = "ft2-clone"
+path = "src/main.rs"
+
+[dependencies]
+midir = { version = "0.10", optional = true }
+symphonia = { version = "0.5.5", default-features = false, features = ["mp3", "flac", "ogg", "vorbis"] }
+unicode-normalization = "0.1"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[features]
+default = ["midi"]
+# MIDI input (midir; on Linux it needs the ALSA development files). Without it
+# the program has no MIDI input: the Config screen finds no devices.
+midi = ["dep:midir"]
+
+[build-dependencies]
+cc = "1"
+pkg-config = "0.3"
+
+# (native Windows MSVC builds: compiles the icon/version/manifest resources)
+[target.'cfg(windows)'.build-dependencies]
+embed-resource = "3"
+
+[profile.release]
+opt-level = 3
+lto = true

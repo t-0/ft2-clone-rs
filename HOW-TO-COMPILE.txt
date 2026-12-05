@@ -1,0 +1,56 @@
+---- Guide on how to compile the FT2 clone for Windows/macOS/Linux ----
+  NOTE: The program is NOT big-endian compatible!
+
+Compiled Windows/macOS binaries are always available at 16-bits.org/ft2.php
+
+The FT2 clone is written in Rust. On every platform, first install Rust from
+https://rustup.rs (the default settings are fine). The scripts below wrap
+"cargo build --release"; a plain "cargo build --release" also works and puts
+the program in target/release/.
+
+
+== COMPILING ON LINUX ==
+ 1. Install the following packages:
+    Ubuntu/Debian and similar: build-essential pkg-config libsdl2-dev libasound2-dev
+    Fedora: gcc pkgconf-pkg-config SDL2-devel alsa-lib-devel
+    Others: a C compiler, pkg-config, SDL2 dev and ALSA dev
+ 2. Compile the FT2 clone for command line:     (folder: "ft2-clone")
+    ./make-linux.sh                             (release/other/ft2-clone)
+    Compile the FT2 clone as an AppImage:
+    ./make-linux-appimage.sh                    (release/linux/)
+
+ Note: Without ALSA dev (it's only needed for MIDI input), run
+       make-linux-nomidi.sh or make-linux-appimage-nomidi.sh instead
+       (or "cargo build --release --no-default-features").
+
+ Known issues: Audio recording (sampling) can update VERY slowly or not work at
+               all... I have no idea why, it works really well on Windows/maCOS.
+
+
+== COMPILING ON WINDOWS 10 OR NEWER ==
+ 1. Install Rust from https://rustup.rs. It asks for the Visual Studio C++
+    build tools if they're missing ("Desktop development with C++").
+ 2. Compile the FT2 clone:      (folder: "ft2-clone")
+    make-windows.cmd            (release\win64\ft2-clone-win64.exe)
+    make-windows.cmd win32      (release\win32\ft2-clone-win32.exe, needs:
+                                 rustup target add i686-pc-windows-msvc)
+    SDL2.dll is already in those folders; the SDL2 files for compiling are in
+    "windows-sdl2" (or set SDL2_DIR to another copy).
+
+ Cross-compiling from macOS/Linux (needs zig from ziglang.org):
+    cargo install cargo-zigbuild
+    rustup target add x86_64-pc-windows-gnu i686-pc-windows-gnu
+    ./make-windows.sh           (both release\win64 and release\win32)
+
+
+== COMPILING ON MAC OS X 10.12 OR NEWER ==
+ 1. Download and install the "Command Line Tools" XCode package (google it)
+ 2. Install Rust from https://rustup.rs, then add both Mac targets:
+    rustup target add x86_64-apple-darwin aarch64-apple-darwin
+ 3. Compile the FT2 clone:      (folder: "ft2-clone")
+    ./make-macos.sh
+
+ This makes a universal (Intel + Apple Silicon) app in release/macos/, using
+ the SDL2 framework that's already inside the app. For a quick build for your
+ own Mac only, "cargo build --release" works too, but it needs SDL2 from
+ Homebrew ("brew install sdl2 pkg-config") instead.
