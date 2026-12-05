@@ -17,17 +17,6 @@ pub mod sysreqs;
 pub mod tables;
 pub mod textboxes;
 
-#[cfg(all(test, ft2_ref_widgets))]
-mod ref_tests;
-#[cfg(all(test, ft2_ref_widget_tables))]
-mod tables_ref_tests;
-#[cfg(all(test, ft2_ref_textboxes))]
-mod textbox_ref_tests;
-#[cfg(all(test, ft2_ref_sysreqs))]
-mod sysreq_ref_tests;
-#[cfg(all(test, ft2_ref_draw))]
-mod gui_ref_tests;
-
 use crate::ft2_mouse::mouse;
 
 // palette entries (ft2_palette.h)

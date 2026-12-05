@@ -1546,7 +1546,3 @@ unsafe fn load_sample(f: *mut File, s: *mut Sample, is: &ItSmpHdr) -> bool {
 
     true
 }
-
-#[cfg(all(test, ft2_ref_loaders))]
-#[path = "it_ref_tests.rs"]
-mod ref_tests;

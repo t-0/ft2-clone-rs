@@ -573,13 +573,6 @@ pub unsafe extern "C" fn testMidiInputDeviceListMouseDown() -> bool {
     true
 }
 
-/// Tests: the module's statics as text (same format as the reference
-/// group's `ref_midiDump()`).
-#[cfg(test)]
-pub(crate) unsafe fn test_dump() -> String {
-    format!("opened={} valid={}", midiDeviceOpened.load(Ordering::SeqCst) as i32, recMIDIValidChn as i32)
-}
-
 /// The MIDI init thread (SDL thread function).
 #[no_mangle]
 pub unsafe extern "C" fn initMidiFunc(_ptr: *mut c_void) -> c_int {

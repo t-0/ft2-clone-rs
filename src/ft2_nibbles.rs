@@ -972,25 +972,3 @@ pub unsafe extern "C" fn testNibblesCheatCodes(keycode: i32) -> bool {
 pub unsafe extern "C" fn pbNibbles() {
     showNibblesScreen();
 }
-
-/// Tests: the game state as text (same format as the reference's
-/// `ref_nibblesDump()` hook in build.rs).
-#[cfg(all(test, ft2_ref_nibbles))]
-pub(crate) unsafe fn test_dump() -> String {
-    let mut s = format!(
-        "eternal={} cheat={} speed={} tick={} speed60={} level={} dir={},{} len={},{} num={} at={},{} noclear={},{} lives={},{} score={},{} buf={}:{:?},{}:{:?}\n",
-        NI_EternalLives as i32, NI_CheatIndex, NI_CurSpeed, NI_CurTick60Hz, NI_CurSpeed60Hz, NI_Level, NI_P1Dir, NI_P2Dir,
-        NI_P1Len, NI_P2Len, NI_Number, NI_NumberX, NI_NumberY, NI_P1NoClear, NI_P2NoClear, NI_P1Lives, NI_P2Lives,
-        NI_P1Score, NI_P2Score, nibblesBuffer[0].length, nibblesBuffer[0].data, nibblesBuffer[1].length, nibblesBuffer[1].data
-    );
-    for x in 0..51 {
-        for y in 0..23 {
-            s += &format!("{:02x}", NI_Screen[x][y]);
-        }
-    }
-    s += "\n";
-    for i in 0..256 {
-        s += &format!("{},{} {},{};", NI_P1[i].x, NI_P1[i].y, NI_P2[i].x, NI_P2[i].y);
-    }
-    s
-}

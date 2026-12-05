@@ -414,12 +414,6 @@ pub(crate) unsafe fn drawFPSCounter() {
 #[cfg(test)]
 pub(crate) static mut FLIP_HOOK: Option<unsafe fn()> = None;
 
-/// Where sprite `i` was last drawn (getSpritePosX()).
-#[cfg(test)]
-pub(crate) unsafe fn test_set_sprite_x(i: usize, x: i16) {
-    sprites[i].x = x;
-}
-
 #[no_mangle]
 pub unsafe extern "C" fn flipFrame() {
     let windowFlags = SDL_GetWindowFlags(video.window);

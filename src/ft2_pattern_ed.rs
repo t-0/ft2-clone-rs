@@ -2455,37 +2455,3 @@ pub unsafe extern "C" fn expandPattern() {
     unlockMixerCallback();
     setSongModifiedFlag();
 }
-
-/// The statics (lastChMark, lastRowMark, lastMarkX1/X2/Y1/Y2, lastMouseX/Y,
-/// last_TimeH/M/S), for the test to share them with the reference C.
-#[cfg(test)]
-pub(crate) unsafe fn test_statics() -> [i32; 11] {
-    [
-        lastChMark as i32, lastRowMark as i32, lastMarkX1, lastMarkX2, lastMarkY1, lastMarkY2, lastMouseX, lastMouseY,
-        last_TimeH, last_TimeM, last_TimeS,
-    ]
-}
-
-/// The playback time statics (the reference C uses these).
-#[cfg(test)]
-pub(crate) unsafe fn test_time_ptrs() -> (*mut i32, *mut i32, *mut i32) {
-    (addr_of_mut!(last_TimeH), addr_of_mut!(last_TimeM), addr_of_mut!(last_TimeS))
-}
-
-#[cfg(test)]
-pub(crate) unsafe fn test_set_statics(v: [i32; 11]) {
-    lastChMark = v[0] as i8;
-    lastRowMark = v[1] as i16;
-    [lastMarkX1, lastMarkX2, lastMarkY1, lastMarkY2, lastMouseX, lastMouseY, last_TimeH, last_TimeM, last_TimeS] =
-        [v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10]];
-}
-
-/// The statics as text (same format as the reference group's ref_patternEdDump()).
-#[cfg(test)]
-pub(crate) unsafe fn test_dump() -> String {
-    format!(
-        "lastCh={} lastRow={} lastMark={},{},{},{} lastMouse={},{} time={}:{}:{}",
-        lastChMark, lastRowMark, lastMarkX1, lastMarkX2, lastMarkY1, lastMarkY2, lastMouseX, lastMouseY, last_TimeH, last_TimeM,
-        last_TimeS
-    )
-}

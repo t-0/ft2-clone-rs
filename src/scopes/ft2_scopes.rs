@@ -590,27 +590,3 @@ pub unsafe extern "C" fn initScopes() -> bool {
         }
     }
 }
-
-/// Test access to the scope states.
-#[cfg(all(test, ft2_ref_scopes))]
-pub(crate) unsafe fn scope_states() -> [Scope; MAX_CHANNELS] {
-    std::array::from_fn(|i| load(i))
-}
-
-#[cfg(all(test, ft2_ref_scopes))]
-pub(crate) unsafe fn set_scope_states(s: &[Scope; MAX_CHANNELS]) {
-    for (i, v) in s.iter().enumerate() {
-        store(i, *v);
-    }
-}
-
-/// Tests: the scopes' state as bytes (drawing them changes it), and back.
-#[cfg(test)]
-pub(crate) unsafe fn test_scope_state() -> Vec<u8> {
-    std::slice::from_raw_parts(addr_of!(scope) as *const u8, std::mem::size_of_val(&*addr_of!(scope))).to_vec()
-}
-
-#[cfg(test)]
-pub(crate) unsafe fn test_set_scope_state(b: &[u8]) {
-    std::ptr::copy_nonoverlapping(b.as_ptr(), addr_of_mut!(scope) as *mut u8, b.len());
-}

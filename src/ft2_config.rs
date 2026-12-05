@@ -2241,10 +2241,6 @@ pub unsafe extern "C" fn configMasterVolUp() {
     scrollBarScrollRight(SB_MASTERVOL_SCROLL, 1);
 }
 
-#[cfg(all(test, ft2_ref_config))]
-#[path = "ft2_config_ref_tests.rs"]
-mod ref_tests;
-
 #[cfg(test)]
 mod tests {
     use super::*;

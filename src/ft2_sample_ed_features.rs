@@ -1201,22 +1201,3 @@ pub unsafe extern "C" fn pbSampleVolume() {
 
     windowClose(true);
 }
-
-/// The statics as text (same format as the reference group's ref_featuresDump()).
-#[cfg(test)]
-pub(crate) unsafe fn test_dump() -> String {
-    format!(
-        "stop={} mem={} exit={} oom={} reSmp={} bal={} nEcho={} vol={} dist={} start={:.6} end={:.6}",
-        stopThread.load(Ordering::Relaxed) as u8,
-        echo_AddMemory as u8,
-        exitFlag as u8,
-        outOfMemory as u8,
-        smpEd_RelReSmp,
-        mix_Balance,
-        echo_nEcho,
-        echo_VolChange,
-        echo_Distance,
-        dVol_StartVol,
-        dVol_EndVol
-    )
-}

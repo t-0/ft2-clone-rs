@@ -1026,20 +1026,3 @@ pub unsafe extern "C" fn resetTrimSizes() {
         drawTrimScreen();
     }
 }
-
-/// The statics as text (same format as the reference group's ref_trimDump()).
-#[cfg(test)]
-pub(crate) unsafe fn test_dump() -> String {
-    format!(
-        "flags={}{}{}{}{}{} sizes={} {} {}",
-        removePatt as u8,
-        removeInst as u8,
-        removeSamp as u8,
-        removeChans as u8,
-        removeSmpDataAfterLoop as u8,
-        convSmpsTo8Bit as u8,
-        xmSize64,
-        xmAfterTrimSize64,
-        spaceSaved64
-    )
-}

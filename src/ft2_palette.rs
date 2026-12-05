@@ -432,13 +432,3 @@ pub unsafe extern "C" fn rbConfigPalJungle() {
 pub unsafe extern "C" fn rbConfigPalUserDefined() {
     preset(PAL_USER_DEFINED, RB_CONFIG_PAL_USER_DEFINED);
 }
-
-/// Tests: the editor's statics as text (same format as the reference's
-/// `ref_paletteDump()` hook in build.rs).
-#[cfg(all(test, ft2_ref_palette))]
-pub(crate) unsafe fn test_dump() -> String {
-    format!(
-        "num={} r={} g={} b={} c={} contrast={:?}",
-        cfg_ColorNum, cfg_Red, cfg_Green, cfg_Blue, cfg_Contrast, palContrast
-    )
-}

@@ -49,9 +49,3 @@ mod tests {
         assert_eq!(randoml(32768), ((s as i64 * 32768) >> 32) as i32);
     }
 }
-
-/// Tests: set the seed.
-#[cfg(test)]
-pub(crate) fn test_set_seed(seed: u32) {
-    RAND_SEED.store(seed, Ordering::Relaxed);
-}

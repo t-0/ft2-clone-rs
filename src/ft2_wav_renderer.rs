@@ -738,13 +738,3 @@ pub unsafe extern "C" fn rbWavRenderBitDepth32() {
     checkRadioButton(RB_WAV_RENDER_BITDEPTH32);
     WDBitDepth = 32;
 }
-
-/// Tests: the module's statics as text (same format as the C reference's
-/// `ref_wavRendererDump()` hook in build.rs).
-#[cfg(all(test, ft2_ref_wavrender))]
-pub(crate) unsafe fn test_dump() -> String {
-    format!(
-        "individual={} bits={} start={} stop={} amp={} freq={}",
-        renderIndividualTracks as i32, WDBitDepth, WDStartPos, WDStopPos, WDAmp, WDFrequency
-    )
-}

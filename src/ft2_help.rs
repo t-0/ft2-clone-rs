@@ -535,33 +535,3 @@ pub unsafe extern "C" fn windUpFTHelp() {
 unsafe fn out_of_memory() {
     okBox(0, c"System message".as_ptr(), c"Not enough memory!".as_ptr(), None);
 }
-
-/// Tests: the parsed pages and state as text (same format as the
-/// reference's `ref_helpDump()` hook in build.rs; for "no line" records,
-/// whose other fields the C leaves uninitialized, only the flag).
-#[cfg(all(test, ft2_ref_help))]
-pub(crate) unsafe fn test_dump() -> String {
-    let mut s = format!("num={} line={} lens={:?}\n", fHlp_Num, fHlp_Line, subjLen);
-    for (n, subj) in subjPtrArr.iter().enumerate() {
-        for (i, r) in subj.iter().enumerate() {
-            if r.noLine {
-                s += &format!("{n}.{i} noline\n");
-            } else {
-                s += &format!(
-                    "{n}.{i} big={} col={} x={} {}\n",
-                    r.bigFont as i32,
-                    r.color,
-                    r.xPos,
-                    String::from_utf8_lossy(&r.text[..cstrlen(&r.text)])
-                );
-            }
-        }
-    }
-    s
-}
-
-/// Tests: the help data built from FT2.HLP.
-#[cfg(all(test, ft2_ref_help))]
-pub(crate) fn test_help_data() -> Vec<u8> {
-    help_data()
-}

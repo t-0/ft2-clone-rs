@@ -24,12 +24,3 @@ pub mod stk;
 pub mod stm;
 pub mod wav;
 pub mod xm;
-
-#[cfg(all(test, ft2_ref_loaders))]
-pub(crate) mod ref_tests;
-#[cfg(all(test, ft2_ref_loaders))]
-mod gen_ref_tests;
-#[cfg(all(test, ft2_ref_loaders))]
-mod smp_fuzz_tests;
-#[cfg(all(test, ft2_ref_loaders))]
-mod driver_ref_tests;

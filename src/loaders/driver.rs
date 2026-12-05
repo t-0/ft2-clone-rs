@@ -880,22 +880,8 @@ pub unsafe extern "C" fn loadSample(filenameU: *mut Unichar, smpNr: u8, instrFla
 ** instead, so the loaders stay comparable bit for bit (see C_BUGS.md).
 */
 
-#[cfg(all(test, ft2_ref_loaders))]
-pub(crate) static mut TEST_RUST_NORMALIZE: bool = false;
-
-#[cfg(all(test, ft2_ref_loaders))]
-extern "C" {
-    fn ref_normalizeSigned32Bit(d: *mut i32, n: u32);
-    fn ref_normalize32BitFloatToSigned16Bit(d: *mut f32, n: u32);
-    fn ref_normalize64BitFloatToSigned16Bit(d: *mut f64, n: u32);
-}
-
 #[no_mangle]
 pub unsafe extern "C" fn normalizeSigned32Bit(sampleData: *mut i32, sampleLength: u32) {
-    #[cfg(all(test, ft2_ref_loaders))]
-    if !TEST_RUST_NORMALIZE {
-        return ref_normalizeSigned32Bit(sampleData, sampleLength);
-    }
 
     let d = std::slice::from_raw_parts_mut(sampleData, sampleLength as usize);
 
@@ -912,10 +898,6 @@ pub unsafe extern "C" fn normalizeSigned32Bit(sampleData: *mut i32, sampleLength
 
 #[no_mangle]
 pub unsafe extern "C" fn normalize32BitFloatToSigned16Bit(fSampleData: *mut f32, sampleLength: u32) {
-    #[cfg(all(test, ft2_ref_loaders))]
-    if !TEST_RUST_NORMALIZE {
-        return ref_normalize32BitFloatToSigned16Bit(fSampleData, sampleLength);
-    }
 
     let d = std::slice::from_raw_parts_mut(fSampleData, sampleLength as usize);
 
@@ -939,10 +921,6 @@ pub unsafe extern "C" fn normalize32BitFloatToSigned16Bit(fSampleData: *mut f32,
 
 #[no_mangle]
 pub unsafe extern "C" fn normalize64BitFloatToSigned16Bit(dSampleData: *mut f64, sampleLength: u32) {
-    #[cfg(all(test, ft2_ref_loaders))]
-    if !TEST_RUST_NORMALIZE {
-        return ref_normalize64BitFloatToSigned16Bit(dSampleData, sampleLength);
-    }
 
     let d = std::slice::from_raw_parts_mut(dSampleData, sampleLength as usize);
 

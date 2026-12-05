@@ -435,9 +435,3 @@ pub unsafe extern "C" fn saveSample(filenameU: *mut Unichar, saveAsRange: bool) 
         system_message("Couldn't create thread!");
     }
 }
-
-/// Test hook: set the range flag the save thread would have set.
-#[cfg(all(test, ft2_ref_savers))]
-pub(crate) unsafe fn set_save_range_flag(on: bool) {
-    saveRangeFlag = on;
-}

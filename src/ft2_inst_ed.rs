@@ -2852,15 +2852,3 @@ pub unsafe extern "C" fn loadInstr(filenameU: *mut Unichar) {
         loadSample(editor.tmpInstrFilenameU, 0, true);
     }
 }
-
-/// The statics (the reference C uses these: see the test).
-#[cfg(test)]
-pub(crate) unsafe fn test_static_ptrs() -> (*mut bool, *mut bool, *mut [bool; 96], [*mut i32; 4], *mut u16) {
-    (
-        addr_of_mut!(updateVolEnv),
-        addr_of_mut!(updatePanEnv),
-        addr_of_mut!(pianoKeyStatus),
-        [addr_of_mut!(lastMouseX), addr_of_mut!(lastMouseY), addr_of_mut!(saveMouseX), addr_of_mut!(saveMouseY)],
-        addr_of_mut!(saveInstrNum),
-    )
-}

@@ -313,10 +313,3 @@ pub unsafe extern "C" fn freeBMPs() {
         bmp.ft2AboutLogo = null_mut();
     }
 }
-
-/// Decoded buffer sizes in pixels (for tests).
-#[cfg(all(test, ft2_ref_draw))]
-pub(crate) fn image_size(src: &[u8]) -> usize {
-    let h = header(src);
-    (h.width as i64 * h.height as i64) as usize
-}

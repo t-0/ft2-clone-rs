@@ -468,28 +468,3 @@ pub unsafe extern "C" fn startSampling() {
     editor.samplingAudioFlag = true;
     pause_capture(recordDev, 0);
 }
-
-/// Tests: the module's state as text (same format as the reference group's
-/// `ref_samplingDump()`).
-#[cfg(test)]
-pub(crate) unsafe fn test_dump() -> String {
-    let sum = |b: &[[i16; PREVIEW_SAMPLES]; 2]| -> u64 {
-        b.iter().flatten().fold(0u64, |h, &v| h.wrapping_mul(31).wrapping_add(v as u16 as u64))
-    };
-    format!(
-        "stereo={} draw={} oom={} noroom={} sampled={} bufsize={} curbuf={} oldpos={} len={} rate={} dev={} prevL={:x} prevR={:x}",
-        sampleInStereo as i32,
-        drawSamplingBufferFlag as i32,
-        outOfMemoryFlag as i32,
-        noMoreRoomFlag as i32,
-        samplesSampled,
-        samplingBufferSize,
-        currPreviewBufNum,
-        oldPreviewSmpPos,
-        currSampleLen,
-        samplingRate,
-        recordDev,
-        sum(&previewBufL),
-        sum(&previewBufR),
-    )
-}

@@ -25,7 +25,6 @@ default = ["midi"]
 midi = ["dep:midir"]
 
 [build-dependencies]
-cc = "1"
 pkg-config = "0.3"
 
 # (native Windows MSVC builds: compiles the icon/version/manifest resources)

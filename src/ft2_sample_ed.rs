@@ -3055,39 +3055,3 @@ pub unsafe extern "C" fn testSmpEdMouseUp() {
         writeSample(FORCE_SAMPLE_REDRAW);
     }
 }
-
-/// Pointers to the statics, in `ref_sampleEdBind()`'s order (the reference C
-/// uses these: see the test).
-#[cfg(test)]
-pub(crate) unsafe fn test_static_ptrs() -> [*mut c_void; 28] {
-    [
-        addr_of_mut!(smpEd_SysReqText) as _,
-        addr_of_mut!(smpCopyBuff) as _,
-        addr_of_mut!(updateLoopsOnMouseUp) as _,
-        addr_of_mut!(writeSampleFlag) as _,
-        addr_of_mut!(smpCopyDidCopyWholeSample) as _,
-        addr_of_mut!(smpEd_OldSmpPosLine) as _,
-        addr_of_mut!(smpEd_ViewSize) as _,
-        addr_of_mut!(smpEd_ScrPos) as _,
-        addr_of_mut!(smpCopySize) as _,
-        addr_of_mut!(smpCopyBits) as _,
-        addr_of_mut!(old_Rx1) as _,
-        addr_of_mut!(old_Rx2) as _,
-        addr_of_mut!(old_ViewSize) as _,
-        addr_of_mut!(old_SmpScrPos) as _,
-        addr_of_mut!(lastMouseX) as _,
-        addr_of_mut!(lastMouseY) as _,
-        addr_of_mut!(lastDrawX) as _,
-        addr_of_mut!(lastDrawY) as _,
-        addr_of_mut!(mouseXOffs) as _,
-        addr_of_mut!(curSmpLoopStart) as _,
-        addr_of_mut!(curSmpLoopLength) as _,
-        addr_of_mut!(dScrPosScaled) as _,
-        addr_of_mut!(dPos2ScrMul) as _,
-        addr_of_mut!(dScr2SmpPosMul) as _,
-        addr_of_mut!(smpCopySample) as _,
-        addr_of_mut!(smpEd_Rx1) as _,
-        addr_of_mut!(smpEd_Rx2) as _,
-        null_mut(),
-    ]
-}
