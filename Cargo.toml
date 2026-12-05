@@ -3,7 +3,7 @@ name = "ft2-clone"
 version = "2.30.0"
 edition = "2021"
 license = "BSD-3-Clause"
-description = "Fasttracker II clone (incremental Rust port)"
+description = "Fasttracker II clone (Rust port)"
 build = "build.rs"
 
 [[bin]]

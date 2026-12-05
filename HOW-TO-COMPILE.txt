@@ -34,7 +34,8 @@ the program in target/release/.
     make-windows.cmd            (release\win64\ft2-clone-win64.exe)
     make-windows.cmd win32      (release\win32\ft2-clone-win32.exe, needs:
                                  rustup target add i686-pc-windows-msvc)
-    SDL2.dll is already in those folders; the SDL2 files for compiling are in
+    Those folders need SDL2.dll next to the program (the "release" folder
+    isn't in this repository). The SDL2 files for compiling are in
     "windows-sdl2" (or set SDL2_DIR to another copy).
 
  Cross-compiling from macOS/Linux (needs zig from ziglang.org):
@@ -51,6 +52,7 @@ the program in target/release/.
     ./make-macos.sh
 
  This makes a universal (Intel + Apple Silicon) app in release/macos/, using
- the SDL2 framework that's already inside the app. For a quick build for your
+ the SDL2 framework inside the app (the app bundle with its SDL2.framework
+ must already be there: the "release" folder isn't in this repository). For a quick build for your
  own Mac only, "cargo build --release" works too, but it needs SDL2 from
  Homebrew ("brew install sdl2 pkg-config") instead.
